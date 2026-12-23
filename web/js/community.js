@@ -55,6 +55,7 @@ export class Community {
     this.data = data;
     this.user = null;
     this.serverAI = null;
+    this.entitlement = { tier: "free", expires_at: null };
     this.syncing = false;
     this.lastError = null;
     this.listeners = new Set();
@@ -70,6 +71,7 @@ export class Community {
       const me = await api("GET", "/api/me");
       this.user = me.user;
       this.serverAI = me.llm ?? null;
+      this.entitlement = me.entitlement ?? { tier: "free", expires_at: null };
       this.lastError = null;
     } catch (e) {
       this.lastError = e.message;
@@ -89,7 +91,35 @@ export class Community {
     try { await api("POST", "/api/logout", {}); } catch { /* local sign-out anyway */ }
     this.user = null;
     this.serverAI = null;
+    this.entitlement = { tier: "free", expires_at: null };
     this.emit();
+  }
+
+  /** Bi-directional Cloud Sync of study progress (tests, answers, cards, notes, recall, events) via POST /api/v1/sync. */
+  async syncCloudProgress() {
+    if (!this.signedIn) return;
+    const STORES = ["tests", "answers", "decks", "cards", "notes", "recall", "cloze", "events"];
+    const cursor = this.data.kv("cloud.cursor", 0);
+    const lastPushAt = this.data.kv("cloud.lastPushAt", 0);
+    const changes = [];
+    for (const st of STORES) {
+      for (const rec of this.data.all(st)) {
+        const ts = (rec.updatedAt ?? rec.finishedAt ?? rec.answeredAt ?? rec.createdAt ?? rec.at ?? Date.now()) / 1000;
+        if (ts >= lastPushAt / 1000 - 1) {
+          changes.push({ store: st, record_id: String(rec.id), payload: rec, deleted: false, updated_at: ts });
+        }
+      }
+    }
+    const res = await api("POST", "/api/v1/sync", { since_cursor: cursor, changes: changes.slice(0, 500) });
+    const ops = [];
+    for (const ch of res.changes ?? []) {
+      if (!STORES.includes(ch.store)) continue;
+      if (ch.deleted) ops.push({ store: ch.store, delete: ch.record_id });
+      else if (ch.payload && ch.payload.id != null) ops.push({ store: ch.store, value: ch.payload });
+    }
+    ops.push({ store: "kv", value: { key: "cloud.cursor", value: res.cursor ?? cursor } });
+    ops.push({ store: "kv", value: { key: "cloud.lastPushAt", value: Date.now() } });
+    if (ops.length) await this.data.write(ops);
   }
 
   /** Pushes pending changes of shared questions, then refreshes the community cache. Failures keep changes queued. */

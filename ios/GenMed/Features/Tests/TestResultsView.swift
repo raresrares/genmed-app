@@ -11,6 +11,8 @@ struct TestResultsView: View {
     @State private var filter: Filter = .all
     @State private var reviewing: ReviewItem?
     @State private var error: String?
+    @State private var roCutoffs: ROCutoffs?
+    @State private var selectedCenter = "București"
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "Toate", wrong = "Greșite", unanswered = "Goale", flagged = "Marcate"
@@ -32,6 +34,7 @@ struct TestResultsView: View {
         .navigationTitle("Rezultate")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)
+        .task { roCutoffs = await content.cutoffs().roCutoffs }
         .sheet(item: $reviewing) { r in
             if let session, let record = records[r.item.qid] {
                 QuestionReviewSheet(number: r.number, total: session.items.count, record: record, item: r.item,
@@ -57,6 +60,11 @@ struct TestResultsView: View {
             Section { summary(s) }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            if let cutoffs = roCutoffs, let max = s.maxScore, max > 0 {
+                Section("Unde intri azi? (proiecție 950 pct)") {
+                    specialtyProjection(score: s.score ?? 0, maxScore: max, cutoffs: cutoffs)
+                }
+            }
             Section("Pe capitole") { chapterBreakdown(s) }
             Section {
                 Picker("Arată", selection: $filter) {
@@ -175,6 +183,42 @@ struct TestResultsView: View {
             if s.flaggedIDs.contains(item.qid) { Image(systemName: "flag.fill").foregroundStyle(Theme.terracotta).font(.caption) }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func specialtyProjection(score: Double, maxScore: Double, cutoffs: ROCutoffs) -> some View {
+        let centers = Array(cutoffs.specialties.first?.centers.keys.sorted() ?? ["București"])
+        let projected = Int(((score / maxScore) * Double(cutoffs.scaleMax)).rounded())
+        let passMin = Int((Double(cutoffs.scaleMax) * cutoffs.passThresholdFraction).rounded())
+        let admitted = cutoffs.specialties.filter { ($0.centers[selectedCenter] ?? 9999) <= projected }
+        let close = cutoffs.specialties.filter {
+            guard let c = $0.centers[selectedCenter] else { return false }
+            return c > projected && c - projected <= 35
+        }
+        Picker("Centru", selection: $selectedCenter) {
+            ForEach(centers, id: \.self) { Text($0).tag($0) }
+        }
+        Text("Scor proiectat: \(projected) / \(cutoffs.scaleMax) pct · " +
+             (projected >= passMin ? "Promovat (\(admitted.count) specialități accesibile)" : "Sub pragul de \(passMin) pct"))
+            .font(.footnote).foregroundStyle(projected >= passMin ? Theme.success : Theme.terracotta)
+        if !admitted.isEmpty {
+            FlowLayout(spacing: 6, lineSpacing: 6) {
+                ForEach(admitted.prefix(6), id: \.name) { sp in
+                    Pill(text: "\(sp.name) (≥\(sp.centers[selectedCenter] ?? 0))", tint: Theme.success)
+                }
+            }
+        }
+        if !close.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Aproape de prag (<35 pct):").font(.caption).foregroundStyle(Theme.textSecondary)
+                FlowLayout(spacing: 6, lineSpacing: 6) {
+                    ForEach(close.prefix(4), id: \.name) { sp in
+                        let diff = projected - (sp.centers[selectedCenter] ?? 0)
+                        Pill(text: "\(sp.name) (\(diff) pct)", tint: Theme.terracotta)
+                    }
+                }
+            }
+        }
     }
 
     private func retry(_ ids: [String]) {

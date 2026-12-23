@@ -154,3 +154,60 @@ test("Romanian formatting", () => {
   assert.deepEqual([[0, 3807], [1, 3807], [10, 3807], [1904, 3807], [5, 0]].map(([a, b]) => D.percent(a, b)), ["0%", "<0,1%", "0,3%", "50%", "0%"]);
   assert.deepEqual([D.duration(59), D.duration(3600), D.duration(-5)], ["00:59", "1:00:00", "00:00"]);
 });
+
+
+test("official exam mode enforces 25% CS / 75% CM split (50 CS + 150 CM = 950 pts)", () => {
+  const big = new Map();
+  const pool = [];
+  for (let i = 0; i < 80; i++) { big.set(`cs${i}`, { correct: ["A"], chapterID: "c0", page: i + 1 }); pool.push(`cs${i}`); }
+  for (let i = 0; i < 200; i++) { big.set(`cm${i}`, { correct: ["A", "B"], chapterID: "c0", page: i + 1 }); pool.push(`cm${i}`); }
+  const exam = D.buildTest({ mode: "exam", count: 200, shuffleQuestions: false, shuffleOptions: true }, pool, big, () => 0);
+  const cs = exam.items.filter((it) => big.get(it.qid).correct.length === 1).length;
+  const cm = exam.items.filter((it) => big.get(it.qid).correct.length > 1).length;
+  assert.equal(cs, 50);
+  assert.equal(cm, 150);
+  assert.equal(cs * 4 + cm * 5, 950);
+});
+
+test("mistakeDNA classifies CM over-selection, under-selection, negation, numeric, and top ROI chapters", () => {
+  const recs = new Map([
+    ["q1", { correct: ["A", "B"], chapterID: "c7", pattern: "negation", kind: "single" }],
+    ["q2", { correct: ["A", "B", "C"], chapterID: "c7", pattern: "numeric", kind: "multihop" }],
+    ["q3", { correct: ["C"], chapterID: "c1", pattern: "recall", kind: "single" }],
+  ]);
+  const ans = [
+    { qid: "q1", selected: ["A", "B", "C"], exact: false, points: 4, maxPoints: 5 },
+    { qid: "q2", selected: ["A", "B"], exact: false, points: 4, maxPoints: 5 },
+    { qid: "q3", selected: ["A"], exact: false, points: 0, maxPoints: 4 },
+  ];
+  const dna = D.mistakeDNA(ans, recs);
+  assert.equal(dna.wrongTotal, 3);
+  assert.equal(dna.cmOver, 1);
+  assert.equal(dna.cmUnder, 1);
+  assert.equal(dna.csWrong, 1);
+  assert.equal(dna.negation, 1);
+  assert.equal(dna.numeric, 1);
+  assert.equal(dna.multihop, 1);
+  assert.equal(dna.topWeakChapters[0].chapterID, "c1");
+});
+
+test("predictSpecialties projects score to 950-pt Romanian scale", () => {
+  const ro = { scaleMax: 950, passThresholdFraction: 0.6, specialties: [
+    { name: "Cardiologie", centers: { "București": 832 } },
+    { name: "Medicină de familie", centers: { "București": 620 } },
+  ] };
+  const p = D.predictSpecialties(810, 950, ro, "București");
+  assert.equal(p.projected, 810);
+  assert.equal(p.passed, true);
+  assert.equal(p.admitted.length, 1);
+  assert.equal(p.close.length, 1);
+  assert.equal(p.close[0].name, "Cardiologie");
+});
+
+test("trapSpans highlights negations and numeric cutoffs; exportAnkiTSV formats cleanly", () => {
+  const spans = D.trapSpans("Care afirmație NU este adevărată pentru FEVS < 40%?");
+  assert.ok(spans.some((s) => s.trap && /NU/i.test(s.text)));
+  assert.ok(spans.some((s) => s.trap && /40%/.test(s.text)));
+  const tsv = D.exportAnkiTSV([{ front: "F1\nLine2", back: "B1\tTab" }], "Cap 30");
+  assert.equal(tsv, "F1<br>Line2\tB1 Tab\tcap_30");
+});

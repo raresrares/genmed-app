@@ -32,12 +32,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("APP_DATA") or HERE.parent / "export")
-STATIC = HERE / "static"
+RAG_DATA = HERE.parent.parent / "residency-synth-rag" / "export"
+DATA = Path(os.environ.get("APP_DATA") or (RAG_DATA if RAG_DATA.exists() else HERE.parent / "export"))
 GENMED_WEB = Path(os.environ.get("GENMED_WEB") or HERE.parent / "web").resolve()
-GENMED_CONTENT = Path(os.environ.get("GENMED_CONTENT") or HERE.parent / "ios" / "GenMed" / "Resources" / "Content").resolve()
+GENMED_CONTENT = Path(os.environ.get("GENMED_CONTENT") or HERE.parent / "content-v2").resolve()
 DB = Path(os.environ.get("APP_DB") or HERE / "app.db")
 PORT = int(os.environ.get("PORT", 8790))
+TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") in ("1", "true", "yes")
 LLM_URL = os.environ.get("LLM_URL", "").rstrip("/")
 LLM_MODEL = os.environ.get("LLM_MODEL", "")
 L5 = "ABCDE"
@@ -339,6 +340,8 @@ create table if not exists recall(id integer primary key, user_id integer, item 
   score real, result text, grader text, created real);
 create table if not exists cloze(id integer primary key, user_id integer, pid text, right integer,
   total integer, created real);
+create table if not exists qreports(id integer primary key, user_id integer, qid text not null, chapter text,
+  page integer, reason text not null, note text, created real);
 create index if not exists ix_ans on answers(qid);
 """
 
@@ -396,11 +399,11 @@ def get_q(con, qid, uid=None):
 
 
 def explain(q):
+    """Legal-scrubbed explanation response: never ships raw textbook paragraphs."""
     p = C.paras.get(q["pid"]) if q.get("pid") else None
-    return dict(qid=q["qid"], correct=q["correct"], explanation=q["explanation"], evidence=q["evidence"],
-                options=q["options"], paragraph=p and dict(pid=p["pid"], text=p["text"], book=p["book"],
-                                                           chapter=p["chapter"], heading=p["heading"],
-                                                           page=p["page"], cid=p["cid"]),
+    return dict(qid=q["qid"], correct=q["correct"], explanation=q["explanation"],
+                options=q["options"], reference=p and dict(book=p["book"], chapter=p["chapter"],
+                                                           heading=p["heading"], page=p["page"], cid=p["cid"]),
                 author=q.get("author"))
 
 
@@ -739,10 +742,16 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/health" and method == "GET":
             return self.send_json({"status": "ok", "questions": len(C.qs), "chapters": len(C.chapters),
                                    "study_content": bool(C.study), "version": self.server_version})
+        if u.path == "/" and method in ("GET", "HEAD"):
+            self.send_response(302)
+            self.send_header("Location", "/genmed/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if u.path == "/genmed" or u.path.startswith("/genmed/"):
             return self.genmed(u.path, u.query) if method in ("GET", "HEAD") else self.send_json({"error": "not found"}, 404)
         if not u.path.startswith("/api/"):
-            return self.static(u.path) if method == "GET" else self.send_json({"error": "not found"}, 404)
+            return self.send_json({"error": "not found"}, 404)
         for m, rx, fn, auth in ROUTES:
             mm = rx.match(u.path)
             if m == method and mm:
@@ -755,6 +764,10 @@ class H(http.server.BaseHTTPRequestHandler):
             if auth and not me:
                 raise Err(401, "Trebuie să fii autentificat.")
             ip = self.client_address[0]
+            if TRUST_PROXY:
+                ip = (self.headers.get("CF-Connecting-IP")
+                      or (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+                      or ip)
             if fn.__name__ in ("r_login", "r_register"):
                 LIMITS.check(("auth", ip), AUTH_PER_MIN)
             elif method != "GET":
@@ -788,7 +801,7 @@ class H(http.server.BaseHTTPRequestHandler):
         except Exception as e:  # noqa
             import traceback
             traceback.print_exc()
-            self.send_json({"error": f"{type(e).__name__}: {e}"}, 500)
+            self.send_json({"error": "Eroare internă de server."}, 500)
         finally:
             con.close()
 
@@ -798,7 +811,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json; charset=utf-8",
                     ".webmanifest": "application/manifest+json"}
     GENMED_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-                  "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+                  "connect-src 'self'; font-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
                   "frame-ancestors 'none'")
 
     def genmed(self, path, query=""):
@@ -932,6 +945,35 @@ def r_me(h, con, me, body, q):
     return {"user": me, "llm": llm_status(), "study_model": C.study.get("model") if C.study else None}
 
 
+@route("DELETE", "/api/account")
+def r_delete_account(h, con, me, body, q):
+    """Apple App Store Guideline 5.1.1(v) + GDPR right to erasure: permanently delete user & all records."""
+    uid = me["id"]
+    for tbl in ("sessions", "notes", "uquestions", "recall", "cloze", "qreports"):
+        con.execute(f"delete from {tbl} where user_id=?", (uid,))
+    con.execute("delete from answers where test_id in (select id from tests where user_id=?)", (uid,))
+    con.execute("delete from tests where user_id=?", (uid,))
+    con.execute("delete from cards where deck_id in (select id from decks where user_id=?)", (uid,))
+    con.execute("delete from decks where user_id=?", (uid,))
+    con.execute("delete from users where id=?", (uid,))
+    return {"ok": True, "deleted": True}, {"Set-Cookie": "sid=; Path=/; Max-Age=0"}
+
+
+@route("POST", "/api/reports", auth=False)
+def r_report_question(h, con, me, body, q):
+    """1-tap student error report for continuous Qbank quality triage."""
+    need(body, "qid", "reason")
+    qid = ws(str(body["qid"]))[:64]
+    reason = ws(str(body["reason"]))[:40]
+    note = ws(str(body.get("note") or ""))[:2000]
+    ch = ws(str(body.get("chapter") or ""))[:32]
+    page = body.get("page")
+    page = int(page) if isinstance(page, int) or (isinstance(page, str) and page.isdigit()) else None
+    cur = con.execute("insert into qreports(user_id, qid, chapter, page, reason, note, created) values(?,?,?,?,?,?,?)",
+                      (me["id"] if me else None, qid, ch, page, reason, note, time.time()))
+    return {"ok": True, "id": cur.lastrowid}
+
+
 # ---- catalog and reading
 @route("GET", "/api/catalog")
 def r_catalog(h, con, me, body, q):
@@ -944,14 +986,7 @@ def r_catalog(h, con, me, body, q):
 
 @route("GET", "/api/paragraphs")
 def r_paragraphs(h, con, me, body, q):
-    cid = q.get("cid")
-    if cid not in C.chapters:
-        raise Err(400, "Capitol necunoscut.")
-    a, b = int(q.get("from") or 1), int(q.get("to") or 999)
-    ps = [C.paras[p] for p in C.chapters[cid]["pids"] if a <= C.paras[p]["page"] <= b]
-    qn = Counter(C.qs[x]["pid"] for x in C.chapters[cid]["qids"])
-    return {"paragraphs": [dict(pid=p["pid"], page=p["page"], heading=p["heading"], text=p["text"],
-                                n_questions=qn.get(p["pid"], 0)) for p in ps]}
+    raise Err(410, "Textul integral al manualelor nu este distribuit în aplicație. Folosește Book-Companion cu manualul tipărit.")
 
 
 @route("GET", "/api/chapter/:cid")
@@ -1467,7 +1502,7 @@ def r_recall_grade(h, con, me, body, q):
     con.execute("insert into recall(user_id, item, title, answer, score, result, grader, created) values(?,?,?,?,?,?,?,?)",
                 (me["id"], it["key"], it["heading"], body["answer"][:20000], res["score"],
                  json.dumps(res, ensure_ascii=False), grader, time.time()))
-    return dict(res, grader=grader, warning=warn, original=it["text"], heading=it["heading"], book=it["book"],
+    return dict(res, grader=grader, warning=warn, heading=it["heading"], book=it["book"],
                 chapter=it["chapter"], page=it["page"], ideas_generated=it["ideas_generated"])
 
 
@@ -1556,10 +1591,11 @@ def answer_chat_llm(question, hits, mode):
 
 
 def answer_chat_extractive(hits):
-    lines = ["Pasaje relevante din bibliografia oficială (mod extractiv, fără model LLM activ):"]
+    lines = ["Secțiuni relevante identificate în bibliografia oficială (conectează vLLM pentru explicații sintetizate):"]
     for i, d in enumerate(hits, 1):
         src = f"{d['book']}, {d['chapter']}" + (f", p. {d['page']}" if d.get("page") else "")
-        lines.append(f"[{i}] {src}: {d['snippet']}")
+        head = f" — {d['heading']}" if d.get("heading") else ""
+        lines.append(f"[{i}] {src}{head}")
     return "\n\n".join(lines)
 
 
@@ -1581,7 +1617,7 @@ def r_search(h, con, me, body, q):
     res = {"query": query, "paragraphs": [], "questions": []}
     if kind in ("all", "paragraphs"):
         res["paragraphs"] = [
-            {k: v for k, v in d.items() if k != "text"}
+            {k: v for k, v in d.items() if k not in ("text", "snippet")}
             for d in C.search_paragraphs(query, cid=cid, limit=limit)
         ]
     if kind in ("all", "questions"):
@@ -1609,9 +1645,8 @@ def r_chat(h, con, me, body, q):
         raise Err(400, "Parametrul k este invalid.")
     hits = C.search_paragraphs(question, cid=cid, limit=k)
     citations = [
-        dict(n=i, pid=d["pid"], cid=d["cid"], book=d["book"], chapter=d["chapter"],
-             heading=d["heading"], page=d["page"], modality=d["modality"],
-             image_path=d["image_path"], snippet=d["snippet"], score=d["score"])
+        dict(n=i, cid=d["cid"], book=d["book"], chapter=d["chapter"],
+             heading=d["heading"], page=d["page"], modality=d["modality"], score=d["score"])
         for i, d in enumerate(hits, 1)
     ]
     if not hits:

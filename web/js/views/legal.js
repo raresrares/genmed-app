@@ -57,13 +57,13 @@ export function sourcesView(ctx) {
   return {
     title: "Referințe și surse", large: true, tab: "studiu",
     el: h("div", {},
-      surface({}, h("p", { style: { margin: 0 }, text: "Fiecare grilă, flashcard creat din manual, rezumat și hartă mentală indică sursa: manualul, capitolul, pagina și, la grile, citatul exact pe care se bazează fiecare variantă. Apasă „Sursa” oriunde apare ca să deschizi pasajul original." })),
-      group("Bibliografie", content.books.map((b) => cell({ href: `#/carte/${b.id}`, title: b.title, subtitle: `${b.field} · ${count(content.chaptersInBook(b.id).length, "capitol", "capitole")}` })),
-        "Paginile citate sunt paginile din fișierul fiecărui capitol, așa cum a fost împărțit manualul."),
-      group("Cum a fost creat conținutul", [
-        info("Grile", `Câte o grilă cu 5 variante pentru un paragraf din manual, scrisă de ${index.questionModel ?? "un model local"}. Pentru fiecare variantă modelul a citat textul din manual care o confirmă sau o infirmă; grilele fără citat exact, cele ambigue și cele prea apropiate de subiectele reale de examen au fost eliminate automat.`),
-        info("Rezumate, hărți, idei cheie, fraze de completat", `Scrise de ${index.studyModel ?? "un model local"} doar din textul capitolului. Frazele și termenii de completat sunt păstrați numai dacă apar cuvânt cu cuvânt în manual.`),
-        info("Limite", "Verificarea a fost automată, nu făcută de un medic. Cifrele, dozele și criteriile trebuie verificate în manual înainte de a fi învățate."),
+      surface({}, h("p", { style: { margin: 0 }, text: "genMed este un instrument original de antrenament aliniat la tematica oficială a examenului de Rezidențiat (Editura Hipocrate, 2021) și la Erata Ministerului Sănătății. Aplicația nu reproduce textul manualelor — fiecare grilă și card de concept indică pagina exactă din manualul tipărit pentru studiu cu cartea pe birou." })),
+      group("Bibliografie oficială (doar referințe de pagină)", content.books.map((b) => cell({ href: `#/carte/${b.id}`, title: b.title, subtitle: `${b.field} · ${count(content.chaptersInBook(b.id).length, "capitol", "capitole")}` })),
+        "Paginile indicate sunt numerele reale de pagină din edițiile tipărite incluse în tematica oficială a Ministerului Sănătății."),
+      group("Metodologie și verificare", [
+        info("Grile & Analiză pe variante", `Grile originale CS/CM și integrative create din tematica oficială (${index.questionModel ?? "validare duală"}), cu obiective de 10 secunde, indicii clinice și trimitere la pagina din manual.`),
+        info("Concepte, Sinteze & Tabele", `Sinteze originale, carduri de concept, praguri numerice și fraze clinice de completat — fără reproducerea textului protejat al cărților.`),
+        info("Erata MS & Raportare rapidă", `Aliniere: ${index.erataVersion ?? "MS-2026"}. Orice grilă suspectă poate fi raportată într-un click direct din ecranul de corectură.`),
       ]),
       group("Versiunea conținutului", [
         cell({ title: "Versiune", detail: index.version ?? "–" }), cell({ title: "Generat", detail: Number.isFinite(built) ? shortDate(built) : "–" }),

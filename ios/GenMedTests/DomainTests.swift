@@ -276,3 +276,33 @@ struct FormattingTests {
         #expect(DateFormatting.percent(5, of: 0) == "0%")
     }
 }
+
+
+struct OfficialExamFormatTests {
+    @Test func officialExamEnforces50CSAnd150CM() throws {
+        var lookup: [String: QuestionRecord] = [:]
+        var pool: [String] = []
+        for i in 0..<80 {
+            let id = "cs\(i)"
+            pool.append(id)
+            lookup[id] = QuestionRecord(id: id, stem: "S", options: ["a", "b", "c", "d", "e"], correct: ["A"],
+                                        chapterID: "c0", page: i + 1, heading: "H", pid: nil, explanation: "",
+                                        evidence: Array(repeating: "", count: 5), source: .bank, author: nil)
+        }
+        for i in 0..<200 {
+            let id = "cm\(i)"
+            pool.append(id)
+            lookup[id] = QuestionRecord(id: id, stem: "M", options: ["a", "b", "c", "d", "e"], correct: ["A", "B"],
+                                        chapterID: "c0", page: i + 1, heading: "H", pid: nil, explanation: "",
+                                        evidence: Array(repeating: "", count: 5), source: .bank, author: nil)
+        }
+        var rng = SystemRandomNumberGenerator()
+        let built = try TestBuilder.build(config: TestConfig(mode: .exam, count: 200, shuffleQuestions: false),
+                                          pool: pool, lookup: lookup, chapterOrder: { _ in 0 }, rng: &rng)
+        let cs = built.items.filter { lookup[$0.qid]!.isSingleAnswer }.count
+        let cm = built.items.filter { !lookup[$0.qid]!.isSingleAnswer }.count
+        #expect(cs == 50)
+        #expect(cm == 150)
+        #expect(cs * 4 + cm * 5 == 950)
+    }
+}

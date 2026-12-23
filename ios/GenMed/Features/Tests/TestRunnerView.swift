@@ -40,6 +40,8 @@ private struct TestRunnerScreen: View {
     @State private var confirmFinish = false
     /// Set when "end test" is chosen in the grid sheet: the dialog can only appear once the sheet is gone.
     @State private var finishAfterSheet = false
+    @State private var struckByQid: [String: Set<String>] = [:]
+    @State private var hintShown: Set<String> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -119,10 +121,33 @@ private struct TestRunnerScreen: View {
     private func optionList(_ record: QuestionRecord) -> some View {
         let options = model.options(of: record)
         let correct = model.correctScreenLetters(of: record)
-        return VStack(spacing: 8) {
+        let struck = struckByQid[record.id] ?? []
+        let hintOpen = hintShown.contains(record.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            if !model.isRevealed, model.session.mode != .exam, !record.hint.isEmpty {
+                Button(hintOpen ? "Ascunde indiciu" : "Indiciu (AMBOSS)") {
+                    if hintOpen { hintShown.remove(record.id) } else { hintShown.insert(record.id) }
+                }
+                .font(.caption.weight(.semibold))
+                .buttonStyle(.bordered)
+                if hintOpen {
+                    Text("Indiciu: \(record.hint)")
+                        .font(.footnote)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.terracotta.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                }
+            }
             ForEach(0..<5, id: \.self) { i in
                 let L = Letters.ordered[i]
-                OptionRow(letter: L, text: options[i], mark: mark(L, correct: correct), multiple: !record.isSingleAnswer) {
+                OptionRow(letter: L, text: options[i], mark: mark(L, correct: correct), multiple: !record.isSingleAnswer,
+                          struck: struck.contains(L), onToggleStrike: {
+                    var s = struckByQid[record.id] ?? []
+                    if s.contains(L) { s.remove(L) } else { s.insert(L) }
+                    struckByQid[record.id] = s
+                    Haptics.tap()
+                }) {
+                    struckByQid[record.id]?.remove(L)
                     model.toggle(L)
                 }
             }

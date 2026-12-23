@@ -1,4 +1,5 @@
-// Taking a test. Mirrors Features/Tests/TestRunnerModel.swift and TestRunnerView.swift.
+// Taking a test (Sprint 1: option strike-through, AMBOSS "Indiciu" hint, trap highlighter).
+// Mirrors Features/Tests/TestRunnerModel.swift and TestRunnerView.swift.
 import { h, append, clear, sheet, dialog, haptic, emptyState } from "../ui.js";
 import { icon } from "../icons.js";
 import { LETTERS, grade, maxPoints, toOriginal, toScreen, duration, count } from "../domain.js";
@@ -11,6 +12,9 @@ export function runnerView(ctx, testID) {
   const records = ctx.records(test.items.map((i) => i.qid));
   let index = Math.min(Math.max(test.currentIndex ?? 0, 0), Math.max(test.items.length - 1, 0));
   let selection = new Set();
+  const struckByQid = new Map(); // qid -> Set(screenLetter)
+  const hintShown = new Set();   // qids whose AMBOSS hint was toggled open
+  let highlightTraps = false;
 
   const item = () => test.items[index];
   const record = () => records.get(item()?.qid);
@@ -32,16 +36,29 @@ export function runnerView(ctx, testID) {
     return { id: `${test.id}|${item().qid}`, testId: test.id, qid: item().qid, selected, exact: g.exact, points: g.points, maxPoints: g.maxPoints, answeredAt: Date.now() };
   };
 
+  function toggleStrike(L) {
+    if (revealed()) return;
+    const qid = item().qid;
+    const set = struckByQid.get(qid) ?? new Set();
+    if (set.has(L)) set.delete(L);
+    else { set.add(L); selection.delete(L); }
+    struckByQid.set(qid, set);
+    haptic();
+    draw();
+  }
+
   function toggle(L) {
     const r = record();
     if (!r || revealed()) return;
+    const struck = struckByQid.get(item().qid);
+    if (struck?.has(L)) struck.delete(L);
     if (r.correct.length === 1) selection = selection.has(L) && selection.size === 1 ? new Set() : new Set([L]);
     else selection.has(L) ? selection.delete(L) : selection.add(L);
     haptic();
     if (!test.live) {
       const original = toOriginal(item().perm, [...selection]);
       const op = original.length ? { store: "answers", value: answerRecord(original) } : { store: "answers", delete: `${test.id}|${item().qid}` };
-      data.write([op]).then(tick, () => {}); // answered count refreshes once the write commits
+      data.write([op]).then(tick, () => {});
     }
     draw();
   }
@@ -108,7 +125,6 @@ export function runnerView(ctx, testID) {
       test.finishedAt == null ? h("button", { type: "button", class: "btn secondary", text: "Încheie testul", on: { click: () => { s.close(); confirmFinish(); } } }) : null) });
   }
 
-  // ---- view
   const content = h("div", { class: "stack", style: { paddingTop: "8px" } });
   const prevBtn = h("button", { type: "button", class: "iconbtn", "aria-label": "Grila anterioară", on: { click: () => go(index - 1) } }, icon("chevronLeft", 22));
   const nextBtn = h("button", { type: "button", class: "iconbtn", "aria-label": "Grila următoare", on: { click: () => go(index + 1) } }, icon("chevronRight", 22));
@@ -134,14 +150,34 @@ export function runnerView(ctx, testID) {
       content.append(emptyState("trash", "Grila nu mai există", "A fost ștearsă după ce ai început testul."));
     } else {
       const options = [0, 1, 2, 3, 4].map((i) => r.options[item().perm[i]]);
-      const evidence = [0, 1, 2, 3, 4].map((i) => r.evidence[item().perm[i]]);
+      const rationales = [0, 1, 2, 3, 4].map((i) => (r.optionRationales ?? r.evidence ?? [])[item().perm[i]] ?? "");
       const correct = new Set(toScreen(item().perm, r.correct));
       const shown = revealed();
-      append(content, [questionHeader(ctx, index + 1, test.items.length, r),
+      const struck = struckByQid.get(item().qid) ?? new Set();
+      const isHintOpen = hintShown.has(item().qid);
+
+      const toolsRow = !shown && test.mode !== "exam" ? h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
+        r.hint ? h("button", {
+          type: "button", class: "chip-btn",
+          text: isHintOpen ? "Ascunde indiciu" : "Indiciu (AMBOSS)",
+          on: { click: () => { isHintOpen ? hintShown.delete(item().qid) : hintShown.add(item().qid); draw(); } },
+        }) : null,
+        h("button", {
+          type: "button", class: "chip-btn",
+          text: highlightTraps ? "Capcane evidențiate ✓" : "Evidențiază capcane",
+          on: { click: () => { highlightTraps = !highlightTraps; draw(); } },
+        })) : null;
+
+      append(content, [
+        questionHeader(ctx, index + 1, test.items.length, r, { highlightTraps }),
+        toolsRow,
+        !shown && isHintOpen && r.hint ? h("div", { class: "hint-box", text: `Indiciu: ${r.hint}` }) : null,
         h("div", { class: "stack", style: { gap: "8px" } }, LETTERS.map((L, i) =>
-          optionRow(L, options[i], shown ? { correct: correct.has(L), marked: selection.has(L) } : selection.has(L) ? "selected" : "idle", r.correct.length > 1, () => toggle(L)))),
-        !shown ? h("div", { class: "footnote", text: r.correct.length === 1 ? "Alege un singur răspuns." : "Alege între 2 și 4 răspunsuri." }) : null,
-        shown ? explanationPanel(ctx, r, options, evidence, [...correct].sort(), answer() ? { exact: answer().exact, points: answer().points, maxPoints: answer().maxPoints } : null) : null]);
+          optionRow(L, options[i], shown ? { correct: correct.has(L), marked: selection.has(L) } : selection.has(L) ? "selected" : "idle",
+            r.correct.length > 1, () => toggle(L), { struck: struck.has(L), onToggleStrike: () => toggleStrike(L), highlightTraps }))),
+        !shown ? h("div", { class: "footnote", text: (r.correct.length === 1 ? "Alege un singur răspuns." : "Alege între 2 și 4 răspunsuri.") + " Apasă „—” sau click dreapta ca să tai o variantă." }) : null,
+        shown ? explanationPanel(ctx, r, options, rationales, [...correct].sort(), answer() ? { exact: answer().exact, points: answer().points, maxPoints: answer().maxPoints } : null) : null,
+      ]);
     }
     prevBtn.disabled = index === 0;
     nextBtn.disabled = index >= test.items.length - 1;
@@ -174,7 +210,7 @@ export function runnerView(ctx, testID) {
   draw();
   document.addEventListener("keydown", onKey);
   const timer = setInterval(tick, 1000);
-  if (deadline && Date.now() >= deadline && test.finishedAt == null) setTimeout(finish, 0); // time ran out while away
+  if (deadline && Date.now() >= deadline && test.finishedAt == null) setTimeout(finish, 0);
 
   return {
     title: test.title, tab: "grile", hideTabs: true, reading: true,

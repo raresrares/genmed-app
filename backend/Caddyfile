@@ -1,0 +1,18 @@
+# Automatic HTTPS reverse proxy on narsil.
+# Replace genmed.ro / api.genmed.ro with your domain (or :80 for LAN IP staging).
+genmed.ro, api.genmed.ro {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        X-Frame-Options "DENY"
+    }
+
+    reverse_proxy api:8080 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}

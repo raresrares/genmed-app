@@ -1,34 +1,31 @@
-// Active recall: write a section from memory, get graded on its key ideas. Mirrors Features/Study/RecallView.swift.
-// Graders in the browser: the key-idea matcher (always, locally) and the community server's local model (when signed in).
-import { h, clear, redraw, surface, sectionTitle, select, button, pill, spinner, haptic, emptyState, toast } from "../ui.js";
+// Active recall (Sprint 1: legal-scrubbed — ZERO raw textbook prose, honest offline keyword label).
+// Mirrors Features/Study/RecallView.swift.
+import { h, clear, redraw, surface, sectionTitle, select, button, pill, haptic, emptyState, toast } from "../ui.js";
 import { icon } from "../icons.js";
 import { gradeRecall, shortDate } from "../domain.js";
 import { uuid } from "../db.js";
 import { log } from "../diagnostics.js";
 import { chapterPicker } from "./cloze.js";
-import { passageText } from "./question-ui.js";
 
 const MIN_ANSWER = 20;
-const GRADERS = { keywords: "Automat (idei cheie)", server: "AI pe serverul comunității" };
+const GRADERS = { keywords: "Verificare termeni cheie (offline)", server: "Evaluare AI pe server (semantică)" };
 const STATUS = {
   covered: { label: "Acoperită", icon: "checkCircle", color: "var(--success)" },
   partial: { label: "Parțial", icon: "half", color: "var(--terracotta)" },
   missing: { label: "Lipsește", icon: "circle", color: "var(--text-2)" },
 };
-const graderLabel = (g) => (g.startsWith("on-device") ? "AI pe dispozitiv" : g.startsWith("server") ? "AI pe server" : "automată");
+const graderLabel = (g) => (g.startsWith("on-device") ? "AI pe dispozitiv" : g.startsWith("server") ? "AI pe server" : "termeni cheie (offline)");
 
 export async function recallView(ctx, query) {
   const id = query.get("ch");
   if (!id) return chapterPicker(ctx, { title: "Active recall", path: "/recall", countKey: "recallCount",
-    intro: "Alegi o secțiune din manual, scrii tot ce îți amintești despre ea, apoi răspunsul tău este comparat cu ideile esențiale ale secțiunii." });
+    intro: "Alegi o secțiune, scrii din memorie tot ce reții, apoi răspunsul tău este verificat pe baza ideilor esențiale ale secțiunii." });
   const { content, data, community } = ctx;
   const info = content.chapterInfo(id);
   if (!info) return { title: "Active recall", tab: "studiu", el: emptyState("warning", "Capitol necunoscut") };
   const body = await content.chapter(id);
   if (!body.recall.length) return { title: "Active recall", tab: "studiu", el: emptyState("brain", "Capitolul nu are secțiuni potrivite") };
 
-  const texts = new Map(body.paragraphs.map((p) => [p.pid, p.text]));
-  const originalText = (s) => s.pids.map((pid) => texts.get(pid)).filter(Boolean).join("\n\n");
   const randomIndex = (except) => {
     const n = body.recall.length;
     if (n === 1) return 0;
@@ -55,79 +52,62 @@ export async function recallView(ctx, query) {
     if (grader === "server" && !serverAvailable()) grader = "keywords";
     const options = ["keywords", ...(serverAvailable() ? ["server"] : [])].map((g) => ({ value: g, label: GRADERS[g] }));
     redraw(graderBox,
-      options.length > 1 ? h("label", { class: "row" }, h("span", { text: "Evaluare" }), h("div", { style: { flex: "1" } }, select(grader, options, (v) => { grader = v; drawGrader(); }, "Evaluare"))) : null,
+      options.length > 1 ? h("label", { class: "row" }, h("span", { text: "Mod verificare" }), h("div", { style: { flex: "1" } }, select(grader, options, (v) => { grader = v; drawGrader(); }, "Evaluare"))) : null,
       h("p", { class: "footnote", style: { margin: 0 }, text: grader === "server"
-        ? `Răspunsul este trimis serverului comunității, care îl evaluează cu modelul lui (${community.serverAI?.model ?? "local"}).`
-        : "Evaluare automată, în browser: răspunsul nu este trimis nicăieri. Verifică acoperirea ideilor, nu corectitudinea afirmațiilor." }));
+        ? `Răspunsul este evaluat semantic de modelul AI (${community.serverAI?.model ?? "vLLM"}), care detectează și contradicțiile.`
+        : "Mod offline pe termeni cheie: verifică acoperirea ideilor din checklist. Nu detectează contradicții — conectează AI pe server pentru evaluare semantică." }));
   }
 
   function drawEditor() {
     const s = section();
-    const text = h("textarea", { class: "reading-sm", rows: "9", "aria-label": "Răspunsul tău", autocorrect: "off", spellcheck: "false", // grading looks for the student's own terms
+    const text = h("textarea", { class: "reading-sm", rows: "9", "aria-label": "Răspunsul tău", autocorrect: "off", spellcheck: "false",
       style: { minHeight: "200px" }, on: { input: () => { submit.disabled = grading || text.value.trim().length < MIN_ANSWER; } } });
     const error = h("p", { class: "err", role: "alert", style: { margin: 0 } });
     const submit = button("Evaluează", async () => {
       if (grading || text.value.trim().length < MIN_ANSWER) return;
-      grading = true;
-      submit.disabled = true;
-      submit.textContent = "Se evaluează…";
-      text.readOnly = true;
-      error.textContent = "";
+      grading = true; submit.disabled = true; submit.textContent = "Se evaluează…"; text.readOnly = true; error.textContent = "";
       try {
         const result = await gradeAnswer(s, text.value);
         if (section() === s) drawResult(s, result);
         drawHistory();
       } catch (e) {
-        error.textContent = e.message;
-        text.readOnly = false;
-        submit.disabled = false;
-        submit.textContent = "Evaluează";
-      } finally {
-        grading = false;
-      }
+        error.textContent = e.message; text.readOnly = false; submit.disabled = false; submit.textContent = "Evaluează";
+      } finally { grading = false; }
     }, { disabled: true });
     drawGrader();
     clear(work).append(prompt(s), text, graderBox, error, submit);
   }
 
   const prompt = (s) => h("div", {}, h("div", { text: `Scrie din memorie tot ce știi despre „${s.heading}”.` }),
-    h("div", { class: "footnote", text: `Pagina ${s.page} · ${s.ideas.length} idei esențiale${s.ideasGenerated ? " extrase de AI" : " (propozițiile textului)"}` }));
+    h("div", { class: "footnote", text: `Manual tipărit p. ${s.page} · ${s.ideas.length} idei esențiale` }));
 
   async function gradeAnswer(s, answer) {
-    const builtin = async () => gradeRecall(await content.lexicon(), s.ideas, originalText(s), answer);
+    const builtin = async () => gradeRecall(await content.lexicon(), s.ideas, s.ideas.join(" "), answer);
     let result;
     if (grader === "server") {
-      try {
-        result = await community.gradeOnServer(s.key, answer);
-      } catch (e) {
-        // The server failed (offline, no model): grade here and say so.
+      try { result = await community.gradeOnServer(s.key, answer); } catch (e) {
         log("grading", "error", `Server grading failed: ${e.message}`);
-        result = { ...(await builtin()), warning: `${GRADERS.server} nu a răspuns (${e.message}); am folosit evaluarea automată.` };
+        result = { ...(await builtin()), warning: `${GRADERS.server} nu a răspuns (${e.message}); am folosit verificarea offline pe termeni cheie.` };
       }
     } else result = await builtin();
     try {
       await data.write([{ store: "recall", value: { id: uuid(), sectionKey: s.key, heading: s.heading, chapterID: id, answer, score: result.score, result, grader: result.grader, createdAt: Date.now() } },
         data.recordActivity("recall")]);
-    } catch (e) {
-      toast(`Încercarea nu a putut fi salvată: ${e.message}`);
-    }
+    } catch (e) { toast(`Încercarea nu a putut fi salvată: ${e.message}`); }
     haptic(result.score >= 60 ? "success" : "error");
     return result;
   }
 
   function drawResult(s, result) {
-    const original = h("div", { class: "stack", hidden: true, style: { marginTop: "10px" } },
-      passageText(originalText(s), null, { chapterID: id, pid: s.pids[0] ?? null, page: s.page, heading: s.heading }),
-      h("p", { class: "footnote", style: { margin: 0 }, text: "Selectează text pentru notiță sau flashcard." }));
-    const toggle = h("button", { type: "button", class: "linkbtn", "aria-expanded": "false", on: { click: () => {
-      original.hidden = !original.hidden;
-      toggle.setAttribute("aria-expanded", String(!original.hidden));
-      toggle.textContent = original.hidden ? "Compară cu textul din manual" : "Ascunde textul din manual";
-    } }, text: "Compară cu textul din manual" });
+    const b = content.book(info.book);
     const card = resultCard(result, s);
-    clear(work).append(prompt(s), card, surface({}, toggle, original), button("Altă secțiune", () => { pick(randomIndex(index)); window.scrollTo({ top: 0 }); }, { kind: "secondary" }));
+    const refBox = surface({ class: "stack", style: { gap: "6px" } },
+      h("div", { class: "headline", style: { fontSize: "15px" }, text: "Verifică în manualul tipărit" }),
+      h("div", { class: "footnote", text: `${b?.short ?? info.book} · ${info.title} · pagina ${s.page}` }),
+      h("a", { href: `#/companion/${id}?from=${s.page}&to=${s.page}`, class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Deschide Book-Companion pentru această pagină" }));
+    clear(work).append(prompt(s), card, refBox, button("Altă secțiune", () => { pick(randomIndex(index)); window.scrollTo({ top: 0 }); }, { kind: "secondary" }));
     card.focus({ preventScroll: true });
-    card.scrollIntoView({ block: "start" }); // the score first, below the navigation bar
+    card.scrollIntoView({ block: "start" });
   }
 
   function drawHistory() {
@@ -139,9 +119,7 @@ export async function recallView(ctx, query) {
       h("span", { class: "headline", text: `${a.score}%` })))));
   }
 
-  drawPicker();
-  drawEditor();
-  drawHistory();
+  drawPicker(); drawEditor(); drawHistory();
   const off = community.onChange(drawGrader);
   return {
     title: "Active recall", tab: "studiu", reading: true, onLeave: off,
@@ -165,22 +143,21 @@ function ring(score) {
   return svg;
 }
 
-function resultCard(r, section) {
+function resultCard(r) {
   const covered = r.ideas.filter((i) => i.status === "covered").length;
   return surface({ class: "stack", tabindex: "-1", style: { gap: "14px", scrollMarginTop: "72px" } },
     h("div", { class: "row", style: { gap: "16px" } }, ring(r.score), h("div", {},
-      h("div", { class: "headline", text: r.score >= 80 ? "Foarte bine" : r.score >= 50 ? "Pe drumul cel bun" : "Mai citește secțiunea" }),
+      h("div", { class: "headline", text: r.score >= 80 ? "Foarte bine" : r.score >= 50 ? "Pe drumul cel bun" : "Mai recapitulează secțiunea" }),
       h("div", { class: "secondary", style: { fontSize: "15px" }, text: `${covered} din ${r.ideas.length} idei acoperite` }))),
     r.warning ? h("div", { class: "warnline row" }, icon("warning", 16), r.warning) : null,
     r.feedback ? h("div", { class: "secondary", text: r.feedback }) : null,
-    r.errors?.length ? h("div", { class: "stack", style: { gap: "6px" } }, h("div", { class: "row", style: { color: "var(--danger)", fontWeight: "600" } }, icon("octagon", 18), "Afirmații care contrazic manualul"),
+    r.errors?.length ? h("div", { class: "stack", style: { gap: "6px" } }, h("div", { class: "row", style: { color: "var(--danger)", fontWeight: "600" } }, icon("octagon", 18), "Contradicții detectate"),
       r.errors.map((e) => h("div", { text: `• ${e}` }))) : null,
-    h("div", { class: "stack", style: { gap: "8px" } }, h("div", { class: "headline", style: { fontSize: "15px" }, text: "Idei esențiale" }),
+    h("div", { class: "stack", style: { gap: "8px" } }, h("div", { class: "headline", style: { fontSize: "15px" }, text: "Checklist idei esențiale" }),
       r.ideas.map((v) => {
         const st = STATUS[v.status] ?? STATUS.missing;
         return h("div", { class: "idea" }, h("span", { style: { color: st.color } }, icon(st.icon, 18)), h("div", {}, h("div", { class: "reading-sm", text: v.idea }), h("div", { class: "caption", style: { color: st.color }, text: st.label })));
       })),
-    r.missingTerms.length ? h("div", { class: "stack", style: { gap: "6px" } }, h("div", { class: "headline", style: { fontSize: "15px" }, text: "Termeni cheie care lipsesc" }),
-      h("div", { class: "flow" }, r.missingTerms.map((t) => pill(t, { tint: "var(--terracotta)" })))) : null,
-    section.ideasGenerated ? null : h("div", { class: "caption", text: "Pentru această secțiune ideile esențiale sunt propozițiile textului." }));
+    r.missingTerms.length ? h("div", { class: "stack", style: { gap: "6px" } }, h("div", { class: "headline", style: { fontSize: "15px" }, text: "Termeni cheie lipsă" }),
+      h("div", { class: "flow" }, r.missingTerms.map((t) => pill(t, { tint: "var(--terracotta)" })))) : null);
 }

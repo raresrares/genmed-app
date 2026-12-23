@@ -59,3 +59,18 @@ test("question ids are the ones iOS uses", () => {
   assert.deepEqual(userRecord(own).correct, ["B", "D"]);
   assert.equal(communityRecord({ ...own, remoteID: 7, author: "ana" }).id, "c-7");
 });
+
+
+test("Format v2 loads lazy per-chapter question files without raw book evidence", async () => {
+  const idx2 = { format: 2, version: "v2test", builtAt: "2026-12-24T00:00:00Z",
+    books: [{ id: "Kumar", title: "Kumar & Clark", short: "Kumar", field: "Medicină internă" }],
+    chapters: [{ id: "c7", book: "Kumar", title: "Cap. 30. Cardiologie", pageFrom: 1045, pageTo: 1128, questionCount: 1 }] };
+  const qv2 = { id: "q-v2", kind: "multihop", pattern: "synthesis", stem: "Stem", options: ["a", "b", "c", "d", "e"],
+    correct: ["A", "B"], chapter: "c7", page: 1082, printedPages: [1082], heading: "IC",
+    hint: "Indiciu", explanation: "Obiectiv", optionRationales: ["C", "C", "G", "G", "G"], conceptIds: ["c7-ic"] };
+  const s = store({ "content-index": idx2, "content-questions-c7": [qv2], "content-cutoffs": { drills: [], roCutoffs: null } });
+  await s.load();
+  assert.equal(s.questions.size, 1);
+  assert.equal(bankRecord(s.questions.get("q-v2")).hint, "Indiciu");
+  assert.deepEqual(bankRecord(s.questions.get("q-v2")).printedPages, [1082]);
+});

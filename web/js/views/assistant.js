@@ -19,7 +19,7 @@ const state = {
 
 function citationCard(ctx, c) {
   const modLabel = c.modality && c.modality !== "text" ? c.modality.toUpperCase() : null;
-  const href = c.cid ? `#/manual/${c.cid}${c.page ? `?from=${c.page}&to=${c.page}` : ""}` : null;
+  const href = c.cid ? `#/companion/${c.cid}${c.page ? `?from=${c.page}&to=${c.page}` : ""}` : null;
   return surface(
     { class: "stack", style: { gap: "6px" } },
     h(
@@ -28,47 +28,31 @@ function citationCard(ctx, c) {
       pill(`[${c.n}]`),
       modLabel ? pill(modLabel, { tint: "var(--terracotta)" }) : null,
       h("span", { class: "footnote", style: { fontWeight: "600" }, text: `${c.book} · ${c.chapter}` }),
-      c.page ? h("span", { class: "footnote", text: `p. ${c.page}` }) : null,
+      c.page ? h("span", { class: "footnote", text: `p. ${c.page} (manual tipărit)` }) : null,
       h("span", { class: "spacer" }),
-      href ? h("a", { href, class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Deschide în manual" }) : null
+      href ? h("a", { href, class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Deschide Book-Companion" }) : null
     ),
-    c.heading ? h("div", { class: "footnote", style: { fontWeight: "600" }, text: c.heading }) : null,
-    h("p", { class: "reading", style: { margin: 0, fontSize: "14px" }, text: c.snippet }),
-    h(
-      "div",
-      { class: "row", style: { gap: "8px" } },
-      button(
-        "Salvează flashcard",
-        () => openCardEditor(ctx, null, {
-          front: c.heading ? `${c.heading} (${c.book}, p. ${c.page ?? "?"})` : `${c.chapter}`,
-          back: c.snippet,
-          chapterID: c.cid || null,
-          pid: c.pid || null,
-          page: c.page ?? null,
-        }),
-        { kind: "secondary", small: true }
-      )
-    )
+    c.heading ? h("div", { class: "footnote", style: { fontWeight: "600" }, text: c.heading }) : null
   );
 }
 
 function localQuestionSearch(ctx, query, cid) {
   const out = [];
   for (const q of ctx.content.questions.values()) {
-    if (cid && q.chapterID !== cid) continue;
-    const hay = `${q.question} ${q.options.join(" ")}`;
+    if (cid && q.chapter !== cid) continue;
+    const hay = `${q.stem} ${q.options.join(" ")}`;
     if (matches(hay, query)) {
-      const ch = ctx.content.chapterInfo(q.chapterID);
+      const ch = ctx.content.chapterInfo(q.chapter);
       out.push({
         qid: q.id,
-        cid: q.chapterID,
+        cid: q.chapter,
         book: ch?.book ?? "",
         chapter: ch?.title ?? "",
         page: q.page,
-        question: q.question,
+        question: q.stem,
         type: q.correct.length === 1 ? "CS" : "CM",
       });
-      if (out.length >= 20) break;
+      if (out.length >= 25) break;
     }
   }
   return out;

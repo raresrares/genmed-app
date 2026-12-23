@@ -1,7 +1,7 @@
 // Settings, community account, backup and diagnostics. Mirrors Features/Settings/SettingsView.swift.
 import { h, redraw, group, cell, button, segmented, dialog, download, logo, toast } from "../ui.js";
 import { icon } from "../icons.js";
-import { count, dayKey, shortDate } from "../domain.js";
+import { count, dayKey, shortDate, exportAnkiTSV } from "../domain.js";
 import { exportBackup, parseBackup, backupToRecords } from "../backup.js";
 import { api } from "../community.js";
 import { log, logLines, errorLines, clearLog } from "../diagnostics.js";
@@ -20,10 +20,12 @@ export function settingsView(ctx) {
         cell({ href: "#/surse", iconName: "books", title: "Referințe și surse" }),
         cell({ href: "#/confidentialitate", iconName: "hand", title: "Confidențialitate" }),
       ]),
-      group("Comunitate", cell({ href: "#/cont", iconName: "people", title: "Cont și server", detail: community.user?.name ?? "neconectat" })),
-      group("Evaluare AI la active recall", [
-        line("checkCircle", "Evaluarea automată pe idei cheie rulează mereu în browser.", false),
-        community.signedIn ? (ai?.available ? line("server", `Serverul evaluează cu ${ai.model ?? "un model local"}.`, false) : line("server", "Serverul nu are un model AI pornit.")) : null,
+      group("Cont & Cloud Sync", [
+        cell({ href: "#/cont", iconName: "people", title: "Cont, Sync & Abonament", detail: community.user ? `${community.user.name} · ${community.entitlement?.tier === "free" ? "Free" : "Pro"}` : "neconectat" }),
+      ]),
+      group("Evaluare la active recall", [
+        line("checkCircle", "Verificarea offline pe termeni cheie rulează mereu în browser.", false),
+        community.signedIn ? (ai?.available ? line("server", `Evaluare semantică AI activă (${ai.model ?? "vLLM"}).`, false) : line("server", "Serverul nu are un model AI pornit.")) : null,
       ]),
       group("Datele mele", cell({ href: "#/date", iconName: "drive", title: "Copie de siguranță și ștergere" })),
       group("Diagnostic", cell({ href: "#/diagnostic", iconName: "stethoscope", title: "Jurnal și erori" })),
@@ -110,8 +112,20 @@ export function accountView(ctx) {
       cell({ title: "Utilizator", detail: community.user.name }),
       community.lastSync ? cell({ title: "Ultima sincronizare", detail: shortDate(community.lastSync) }) : null,
       community.lastError ? h("div", { class: "cell warnline", text: community.lastError }) : null,
-      cell({ onClick: () => community.sync(), title: community.syncing ? "Se sincronizează…" : "Sincronizează acum", role: "accent" }),
+      cell({ onClick: async () => {
+        try { await community.syncCloudProgress(); toast("Progres sincronizat în cloud ✓"); drawAccount(); }
+        catch (e) { toast(e.message); }
+      }, title: "Sincronizează progresul în cloud (Web ↔ iOS)", role: "accent" }),
+      cell({ title: "Plan activ", detail: community.entitlement?.tier === "free" ? "Free (60 grile/zi · 5 AI/zi)" : `genMed Pro (${community.entitlement?.tier})` }),
       cell({ onClick: () => community.signOut(), title: "Deconectează-te", role: "destructive" }),
+      cell({ onClick: () => dialog({
+        title: "Ștergi definitiv contul?",
+        message: "Contul tău și toate datele sincronizate de pe server vor fi șterse ireversibil (conform GDPR / Apple 5.1.1).",
+        actions: [{ label: "Șterge contul definitiv", role: "destructive", onClick: async () => {
+          try { await api("DELETE", "/api/account", {}); await community.signOut(); toast("Contul a fost șters definitiv."); drawAccount(); }
+          catch (e) { toast(e.message); }
+        } }, { label: "Anulează", role: "cancel" }],
+      }), title: "Șterge contul definitiv", role: "destructive" }),
     ]));
   }
 
@@ -178,8 +192,16 @@ export function dataView(ctx) {
   return {
     title: "Datele mele", tab: "setari",
     el: h("div", {},
-      group("Export", cell({ onClick: exportData, iconName: "download", title: "Descarcă copia de siguranță" }),
-        "Un fișier JSON cu testele, răspunsurile, notițele, flashcardurile, grilele tale și încercările de recall. Se deschide și în aplicația genMed pentru iPhone și iPad."),
+      group("Export", [
+        cell({ onClick: exportData, iconName: "download", title: "Descarcă copia de siguranță (JSON)" }),
+        cell({ onClick: () => {
+          const cards = data.all("cards");
+          if (!cards.length) { say("Nu ai încă flashcarduri de exportat."); return; }
+          download(`genMed-Anki-${dayKey(Date.now())}.tsv`, exportAnkiTSV(cards, "genMed"), "text/tab-separated-values");
+          say(`Exportate ${cards.length} flashcarduri în format Anki (.tsv).`);
+        }, iconName: "download", title: "Exportă flashcarduri pentru Anki (.tsv)" }),
+      ],
+        "Copia JSON se deschide și în aplicația genMed pentru iPhone și iPad. Fișierul .tsv se importă direct în Anki (File › Import)."),
       group("Restaurare", cell({ onClick: () => file.click(), iconName: "upload", title: "Restaurează dintr-un fișier…" }),
         "Înlocuiește toate datele din acest browser cu cele din fișier, făcut aici sau în aplicația iOS. Grilele partajate revin ca private."),
       group("Ștergere", cell({ onClick: reset, iconName: "trash", title: "Șterge tot progresul", role: "destructive" }),

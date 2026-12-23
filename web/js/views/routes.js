@@ -3,14 +3,15 @@ import { homeView, bookView } from "./home.js";
 import { testsHub, historyView, setupView } from "./tests.js";
 import { runnerView } from "./runner.js";
 import { resultsView } from "./results.js";
-import { studyHub, chapterHub, summaryView, readerView } from "./study.js";
+import { studyHub, chapterHub, summaryView, companionView } from "./study.js";
 import { assistantView } from "./assistant.js";
+import { cutoffsView } from "./cutoffs.js";
 import { mindmapView } from "./mindmap.js";
 import { recallView } from "./recall.js";
 import { clozeView } from "./cloze.js";
 import { notesView } from "./notes.js";
 import { decksView, deckView, cardStudyView } from "./flashcards.js";
-import { myQuestionsView, communityView } from "./questions.js";
+import { myQuestionsView } from "./questions.js";
 import { settingsView, accountView, dataView, diagnosticsView } from "./settings.js";
 import { disclaimerView, privacyView, sourcesView } from "./legal.js";
 
@@ -26,13 +27,13 @@ export const routes = [
   route("/rezultate/:id", "grile", resultsView),
   route("/istoric", "grile", historyView),
   route("/grilele-mele", "grile", myQuestionsView),
-  route("/comunitate", "grile", communityView),
 
   route("/studiu", "studiu", studyHub),
   route("/capitol/:id", "studiu", chapterHub),
   route("/rezumat/:id", "studiu", summaryView),
   route("/mindmap/:id", "studiu", mindmapView),
-  route("/manual/:id", "studiu", readerView),
+  route("/companion/:id", "studiu", companionView),
+  route("/cifre", "studiu", cutoffsView),
   route("/recall", "studiu", recallView),
   route("/completari", "studiu", clozeView),
   route("/notite", "studiu", notesView),

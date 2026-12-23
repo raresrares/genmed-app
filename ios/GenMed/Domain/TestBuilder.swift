@@ -48,7 +48,24 @@ struct TestBuilder {
         let unique = pool.filter { lookup[$0] != nil && seen.insert($0).inserted }
         guard !unique.isEmpty else { throw TestBuildError.emptyPool }
         let n = max(1, min(config.count, unique.count))
-        var chosen = Array(unique.shuffled(using: &rng).prefix(n))
+        var chosen: [String]
+        if config.mode == .exam, n < unique.count {
+            // Official Romanian Rezidentiat format: 25% CS (50) + 75% CM (150) = 200 questions = 950 max points.
+            let csPool = unique.filter { lookup[$0]!.isSingleAnswer }.shuffled(using: &rng)
+            let cmPool = unique.filter { !lookup[$0]!.isSingleAnswer }.shuffled(using: &rng)
+            let csTarget = Int((Double(n) * 0.25).rounded())
+            let cmTarget = n - csTarget
+            let takeCS = Array(csPool.prefix(csTarget))
+            let takeCM = Array(cmPool.prefix(cmTarget))
+            chosen = takeCS + takeCM
+            if chosen.count < n {
+                let rest = Array(csPool.dropFirst(takeCS.count)) + Array(cmPool.dropFirst(takeCM.count))
+                chosen.append(contentsOf: rest.prefix(n - chosen.count))
+            }
+            if config.shuffleQuestions { chosen.shuffle(using: &rng) }
+        } else {
+            chosen = Array(unique.shuffled(using: &rng).prefix(n))
+        }
         if !config.shuffleQuestions {
             // Exam layout: single-answer questions first, then multiple-answer, each in manual order.
             chosen.sort { a, b in

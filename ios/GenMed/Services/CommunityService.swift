@@ -81,6 +81,21 @@ final class CommunityService {
         signOutLocally()
     }
 
+    func deleteAccount() async throws {
+        try await api().deleteAccount()
+        signOutLocally()
+    }
+
+    func reportQuestion(qid: String, chapter: String, page: Int?, reason: String, note: String) async throws {
+        try await api(authenticated: isSignedIn).reportQuestion(
+            API.ReportBody(qid: qid, chapter: chapter, page: page, reason: reason, note: note)
+        )
+    }
+
+    func askUAsk(question: String, mode: String = "simplified", cid: String? = nil) async throws -> API.ChatResponse {
+        try await api().chat(question: question, mode: mode, cid: cid)
+    }
+
     private func signOutLocally() {
         keychain.delete(Self.tokenAccount)
         accountName = nil

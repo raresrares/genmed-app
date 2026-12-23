@@ -1,0 +1,26 @@
+{
+  "scaleMax": 950,
+  "passThresholdFraction": 0.60,
+  "note": "Praguri orientative bazate pe ultimele punctaje de repartiție din sesiunile recente (950 pct max).",
+  "specialties": [
+    { "name": "Dermatovenerologie", "centers": { "București": 858, "Cluj-Napoca": 864, "Iași": 835, "Timișoara": 842, "Târgu Mureș": 826, "Craiova": 820 } },
+    { "name": "Cardiologie", "centers": { "București": 832, "Cluj-Napoca": 845, "Iași": 808, "Timișoara": 815, "Târgu Mureș": 810, "Craiova": 792 } },
+    { "name": "Oftalmologie", "centers": { "București": 828, "Cluj-Napoca": 838, "Iași": 805, "Timișoara": 812, "Târgu Mureș": 798, "Craiova": 788 } },
+    { "name": "Radiologie - Imagistică medicală", "centers": { "București": 822, "Cluj-Napoca": 834, "Iași": 798, "Timișoara": 804, "Târgu Mureș": 794, "Craiova": 782 } },
+    { "name": "Endocrinologie", "centers": { "București": 816, "Cluj-Napoca": 825, "Iași": 792, "Timișoara": 798, "Târgu Mureș": 785, "Craiova": 776 } },
+    { "name": "Chirurgie plastică", "centers": { "București": 810, "Cluj-Napoca": 818, "Iași": 786, "Timișoara": 790, "Târgu Mureș": 778, "Craiova": 768 } },
+    { "name": "Gastroenterologie", "centers": { "București": 796, "Cluj-Napoca": 812, "Iași": 775, "Timișoara": 784, "Târgu Mureș": 774, "Craiova": 758 } },
+    { "name": "Neurologie", "centers": { "București": 782, "Cluj-Napoca": 795, "Iași": 762, "Timișoara": 770, "Târgu Mureș": 760, "Craiova": 745 } },
+    { "name": "Psihiatrie", "centers": { "București": 774, "Cluj-Napoca": 792, "Iași": 748, "Timișoara": 764, "Târgu Mureș": 752, "Craiova": 736 } },
+    { "name": "Pediatrie", "centers": { "București": 756, "Cluj-Napoca": 772, "Iași": 735, "Timișoara": 745, "Târgu Mureș": 738, "Craiova": 718 } },
+    { "name": "Obstetrică-Ginecologie", "centers": { "București": 748, "Cluj-Napoca": 766, "Iași": 728, "Timișoara": 736, "Târgu Mureș": 726, "Craiova": 712 } },
+    { "name": "Anestezie și Terapie Intensivă (ATI)", "centers": { "București": 742, "Cluj-Napoca": 762, "Iași": 720, "Timișoara": 730, "Târgu Mureș": 724, "Craiova": 706 } },
+    { "name": "Ortopedie și Traumatologie", "centers": { "București": 732, "Cluj-Napoca": 754, "Iași": 712, "Timișoara": 722, "Târgu Mureș": 715, "Craiova": 698 } },
+    { "name": "Urologie", "centers": { "București": 726, "Cluj-Napoca": 745, "Iași": 706, "Timișoara": 718, "Târgu Mureș": 708, "Craiova": 692 } },
+    { "name": "Medicină internă", "centers": { "București": 715, "Cluj-Napoca": 734, "Iași": 695, "Timișoara": 705, "Târgu Mureș": 696, "Craiova": 680 } },
+    { "name": "Pneumologie", "centers": { "București": 708, "Cluj-Napoca": 728, "Iași": 688, "Timișoara": 698, "Târgu Mureș": 690, "Craiova": 674 } },
+    { "name": "Chirurgie generală", "centers": { "București": 685, "Cluj-Napoca": 708, "Iași": 665, "Timișoara": 678, "Târgu Mureș": 670, "Craiova": 652 } },
+    { "name": "Medicină de urgență", "centers": { "București": 655, "Cluj-Napoca": 676, "Iași": 638, "Timișoara": 648, "Târgu Mureș": 642, "Craiova": 625 } },
+    { "name": "Medicină de familie", "centers": { "București": 620, "Cluj-Napoca": 640, "Iași": 602, "Timișoara": 612, "Târgu Mureș": 605, "Craiova": 592 } }
+  ]
+}

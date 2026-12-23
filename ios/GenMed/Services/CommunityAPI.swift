@@ -28,11 +28,31 @@ enum APIError: LocalizedError, Equatable {
 enum API {
     struct Health: Decodable, Sendable { let status: String; let questions: Int?; let version: String? }
     struct Session: Decodable, Sendable { let id: Int; let name: String; let token: String }
+    struct EntitlementInfo: Decodable, Sendable {
+        let tier: String
+        let expires_at: Double?
+    }
+
+    struct SyncChangeDTO: Codable, Sendable {
+        let store: String
+        let record_id: String
+        let payload: [String: String]?
+        let deleted: Bool
+        let updated_at: Double
+    }
+
+    struct SyncResponseDTO: Decodable, Sendable {
+        let cursor: Int
+        let applied: Int
+        let skipped: Int
+    }
+
     struct Me: Decodable, Sendable {
         struct User: Decodable, Sendable { let id: Int; let name: String }
         struct LLM: Decodable, Sendable { let available: Bool; let model: String?; let reason: String? }
         let user: User?
         let llm: LLM?
+        let entitlement: EntitlementInfo?
     }
     struct SharedQuestion: Decodable, Sendable {
         let qid: String
@@ -59,6 +79,32 @@ enum API {
         let explanation: String
         let cid: String
         let visibility: String
+    }
+
+    struct ChatCitation: Decodable, Sendable, Hashable {
+        let n: Int
+        let cid: String?
+        let book: String
+        let chapter: String
+        let heading: String?
+        let page: Int?
+        let modality: String?
+    }
+
+    struct ChatResponse: Decodable, Sendable {
+        let answer: String
+        let citations: [ChatCitation]
+        let mode: String
+        let generator: String
+        let warning: String?
+    }
+
+    struct ReportBody: Encodable, Sendable {
+        let qid: String
+        let chapter: String
+        let page: Int?
+        let reason: String
+        let note: String
     }
 
     struct RecallGrade: Decodable, Sendable {
@@ -116,6 +162,25 @@ struct CommunityAPI: Sendable {
     func gradeRecall(sectionKey: String, answer: String) async throws -> API.RecallGrade {
         let body: [String: String] = ["key": sectionKey, "answer": answer]
         return try await send("POST", "/api/recall/grade", body: body, timeout: 200)
+    }
+
+    func deleteAccount() async throws {
+        let _: API.OK = try await send("DELETE", "/api/account", body: [String: String]())
+    }
+
+    func reportQuestion(_ report: API.ReportBody) async throws {
+        let _: API.OK = try await send("POST", "/api/reports", body: report, auth: false)
+    }
+
+    func chat(question: String, mode: String = "simplified", cid: String? = nil) async throws -> API.ChatResponse {
+        var body: [String: String] = ["question": question, "mode": mode]
+        if let cid, !cid.isEmpty { body["cid"] = cid }
+        return try await send("POST", "/api/chat", body: body, timeout: 120)
+    }
+
+    func syncDelta(sinceCursor: Int, changes: [API.SyncChangeDTO]) async throws -> API.SyncResponseDTO {
+        struct Body: Encodable { let since_cursor: Int; let changes: [API.SyncChangeDTO] }
+        return try await send("POST", "/api/v1/sync", body: Body(since_cursor: sinceCursor, changes: changes))
     }
 
     // MARK: Transport

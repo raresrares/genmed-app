@@ -81,6 +81,7 @@ struct CommunityAccountView: View {
     @State private var busy = false
     @State private var message: String?
     @State private var health: String?
+    @State private var confirmDeleteAccount = false
 
     var body: some View {
         Form {
@@ -101,6 +102,16 @@ struct CommunityAccountView: View {
                     if let e = community.lastError { Text(e).font(.footnote).foregroundStyle(Theme.terracotta) }
                     Button("Sincronizează acum") { Task { await community.sync(context: context) } }.disabled(community.isSyncing)
                     Button("Deconectează-te", role: .destructive) { Task { await community.signOut() } }
+                    Button("Șterge contul definitiv", role: .destructive) { confirmDeleteAccount = true }
+                }
+                .confirmationDialog("Ștergi definitiv contul?", isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
+                    Button("Șterge definitiv", role: .destructive) {
+                        Task {
+                            do { try await community.deleteAccount() } catch { message = error.localizedDescription }
+                        }
+                    }
+                } message: {
+                    Text("Contul tău și toate datele asociate de pe server vor fi șterse ireversibil (Apple 5.1.1 / GDPR).")
                 }
             } else {
                 Section {

@@ -1,5 +1,4 @@
 #include "Shared.xcconfig"
 
-// Production: set the HTTPS address of the production community server before archiving.
-// Left empty, the app works fully offline and students enter a server address in Settings.
-COMMUNITY_BASE_URL =
+// Production backend hosted on narsil (FastAPI + Postgres + Redis + Caddy HTTPS).
+COMMUNITY_BASE_URL = https://api.genmed.ro

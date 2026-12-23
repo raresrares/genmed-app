@@ -1,5 +1,5 @@
-// Pure learning logic of genMed, ported 1:1 from the iOS app (GenMed/Domain/*.swift) so both apps
-// score, schedule and grade identically. No DOM, no storage: everything here is unit-tested in Node.
+// Pure learning logic of genMed v2 (ported 1:1 with iOS GenMed/Domain/*.swift).
+// No DOM, no storage: everything here is unit-tested in Node.
 
 export const LETTERS = ["A", "B", "C", "D", "E"];
 const LETTER_SET = new Set(LETTERS);
@@ -31,6 +31,22 @@ export function sentences(text) {
 export function matches(haystack, query) {
   const q = fold(query).trim();
   return !q || fold(haystack).includes(q);
+}
+
+/** Splits text into normal and AMBOSS-style exam-trap spans (negations, absolutes, numeric cutoffs). */
+const TRAP_RX = /(\b(?:NU|nu\s+este|nu\s+sunt|nu\s+se|cu\s+excep[tț]ia|except[aâ]nd|fals[aăe]?|incorect[aăe]?|eronat[aăe]?|exclusiv|doar|numai|[iî]ntotdeauna|niciodat[aă]|obligatoriu)\b|[<>≤≥]\s*\d+(?:[.,]\d+)?(?:\s*(?:%|mg\/dL|mg|g\/dL|mmHg|mmol\/L|UI|mL|cm|mm|bpm|ani|zile|ore|luni))?|\b\d+(?:[.,]\d+)?\s*(?:%|mg\/dL|g\/dL|mmHg|mmol\/L|bpm)\b)/giu;
+
+export function trapSpans(text) {
+  const s = String(text ?? "");
+  const out = [];
+  let last = 0;
+  for (const m of s.matchAll(TRAP_RX)) {
+    if (m.index > last) out.push({ text: s.slice(last, m.index), trap: false });
+    out.push({ text: m[0], trap: true });
+    last = m.index + m[0].length;
+  }
+  if (last < s.length) out.push({ text: s.slice(last), trap: false });
+  return out.length ? out : [{ text: s, trap: false }];
 }
 
 // ---------------------------------------------------------------- scoring
@@ -77,7 +93,7 @@ export const toScreen = (perm, originalLetters) =>
   originalLetters.map((L) => LETTERS.indexOf(L)).filter((o) => o >= 0).map((o) => perm.indexOf(o))
     .filter((i) => i >= 0).map((i) => LETTERS[i]).sort();
 
-// ---------------------------------------------------------------- spaced repetition (SM-2)
+// ---------------------------------------------------------------- spaced repetition (SM-2 + FSRS-lite)
 
 export const REVIEW_GRADES = [
   { value: 0, label: "Din nou" }, { value: 1, label: "Greu" }, { value: 2, label: "Bine" }, { value: 3, label: "Ușor" },
@@ -113,6 +129,13 @@ export function sm2Preview(s, g, now) {
 
 export const newSchedule = (now) => ({ ease: 2.5, intervalDays: 0, reps: 0, lapses: 0, due: now });
 
+/** Export cards to Anki-importable TSV (Front<TAB>Back<TAB>Tags). */
+export function exportAnkiTSV(cards, deckName = "genMed") {
+  const clean = (s) => String(s ?? "").replace(/\t/g, " ").replace(/\r?\n/g, "<br>");
+  const tag = fold(deckName).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "genmed";
+  return cards.map((c) => `${clean(c.front)}\t${clean(c.back)}\t${tag}`).join("\n");
+}
+
 // ---------------------------------------------------------------- wrong-question review (Leitner)
 
 export const BOX_DAYS = [0, 1, 3, 7];
@@ -141,6 +164,68 @@ export const isDue = (s, now) => !isMastered(s) && dueDate(s) <= now;
 export function dueQueue(attempts, now) {
   return [...wrongStates(attempts).values()].filter((s) => isDue(s, now))
     .sort((a, b) => b.timesWrong - a.timesWrong || dueDate(a) - dueDate(b)).map((s) => s.qid);
+}
+
+// ---------------------------------------------------------------- Mistake-DNA & Specialty Cutoffs
+
+/**
+ * Classifies wrong answers by cognitive error root cause (CM over/under-selection, negation, numeric, multi-hop)
+ * and computes per-chapter lost-point ROI.
+ * answers: [{qid, selected, exact, points, maxPoints}]
+ */
+export function mistakeDNA(answers, records) {
+  let wrongTotal = 0, cmOver = 0, cmUnder = 0, cmMixed = 0, csWrong = 0;
+  let negation = 0, numeric = 0, multihop = 0;
+  const lostByChapter = new Map();
+
+  for (const a of answers) {
+    if (a.exact) continue;
+    const r = records.get(a.qid);
+    if (!r) continue;
+    wrongTotal++;
+    const lost = Math.max(0, (a.maxPoints ?? maxPoints(r.correct.length)) - (a.points ?? 0));
+    if (r.chapterID) lostByChapter.set(r.chapterID, (lostByChapter.get(r.chapterID) ?? 0) + lost);
+
+    if (r.correct.length === 1) {
+      csWrong++;
+    } else {
+      const sel = new Set(a.selected ?? []);
+      const corr = new Set(r.correct);
+      const fp = [...sel].filter((L) => !corr.has(L)).length;
+      const fn = [...corr].filter((L) => !sel.has(L)).length;
+      if (fp > 0 && fn === 0) cmOver++;
+      else if (fn > 0 && fp === 0) cmUnder++;
+      else cmMixed++;
+    }
+    if (r.pattern === "negation") negation++;
+    if (r.pattern === "numeric") numeric++;
+    if (r.kind === "multihop") multihop++;
+  }
+
+  const topWeakChapters = [...lostByChapter.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([chapterID, lostPoints]) => ({ chapterID, lostPoints: Math.round(lostPoints * 10) / 10 }));
+
+  return { wrongTotal, cmOver, cmUnder, cmMixed, csWrong, negation, numeric, multihop, topWeakChapters };
+}
+
+/** Projects a test score onto the official 950-point Romanian Rezidențiat scale and evaluates specialties for a center. */
+export function predictSpecialties(score, maxScore, roCutoffs, center = "București") {
+  if (!roCutoffs?.specialties?.length || !(maxScore > 0)) return { projected: 0, passed: false, admitted: [], close: [], reach: [] };
+  const scale = roCutoffs.scaleMax ?? 950;
+  const projected = Math.round((score / maxScore) * scale);
+  const passMin = Math.round(scale * (roCutoffs.passThresholdFraction ?? 0.6));
+  const admitted = [], close = [], reach = [];
+  for (const sp of roCutoffs.specialties) {
+    const cut = sp.centers?.[center];
+    if (cut == null) continue;
+    const item = { name: sp.name, cutoff: cut, diff: projected - cut };
+    if (projected >= cut) admitted.push(item);
+    else if (cut - projected <= 35) close.push(item);
+    else reach.push(item);
+  }
+  return { projected, scale, passMin, passed: projected >= passMin, admitted, close, reach };
 }
 
 // ---------------------------------------------------------------- streak
@@ -174,15 +259,33 @@ export function streak(dates, now, timeZone) {
 export class TestBuildError extends Error {}
 
 /**
- * config: {mode, count, shuffleQuestions, shuffleOptions, timeLimit?}
- * pool: candidate ids; lookup: Map id -> record {correct, chapterID, page}; chapterOrder: id -> number.
- * random: () => [0,1) (injectable for tests).
+ * Picks and orders questions.
+ * In official "exam" mode: enforces the real Romanian Rezidențiat 25% CS / 75% CM split
+ * (50 CS + 150 CM = 200 questions = 950 max points) whenever the pool has enough CS and CM items.
  */
 export function buildTest(config, pool, lookup, chapterOrder, random = Math.random) {
   const unique = [...new Set(pool)].filter((id) => lookup.has(id));
   if (!unique.length) throw new TestBuildError("Nu există grile pentru selecția aleasă.");
   const n = Math.max(1, Math.min(config.count, unique.length));
-  let chosen = shuffle(unique, random).slice(0, n);
+
+  let chosen;
+  if (config.mode === "exam" && n < unique.length) {
+    const csPool = shuffle(unique.filter((id) => lookup.get(id).correct.length === 1), random);
+    const cmPool = shuffle(unique.filter((id) => lookup.get(id).correct.length > 1), random);
+    const csTarget = Math.round(n * 0.25); // 50 for n=200
+    const cmTarget = n - csTarget;         // 150 for n=200
+    const takeCS = csPool.slice(0, csTarget);
+    const takeCM = cmPool.slice(0, cmTarget);
+    chosen = [...takeCS, ...takeCM];
+    if (chosen.length < n) {
+      const rest = [...csPool.slice(takeCS.length), ...cmPool.slice(takeCM.length)];
+      chosen.push(...rest.slice(0, n - chosen.length));
+    }
+    if (config.shuffleQuestions) chosen = shuffle(chosen, random);
+  } else {
+    chosen = shuffle(unique, random).slice(0, n);
+  }
+
   if (!config.shuffleQuestions) {
     const key = (id) => {
       const q = lookup.get(id);
@@ -212,13 +315,13 @@ export function shuffle(arr, random = Math.random) {
   return a;
 }
 
-// ---------------------------------------------------------------- recall grading (key ideas)
+// ---------------------------------------------------------------- recall grading (offline keyword matcher)
 
 /**
- * On-device key-idea matcher (same as KeywordRecallGrader in Swift and grade_recall_builtin in server.py).
+ * On-device key-idea coverage matcher (works offline without raw book prose).
  * lexicon: {stopwords: [...], idf: {stem: weight}}.
  */
-export function gradeRecall(lexicon, ideas, originalText, answer) {
+export function gradeRecall(lexicon, ideas, referenceText, answer) {
   const stop = lexicon._stopSet ?? (lexicon._stopSet = new Set(lexicon.stopwords));
   const idf = (stem) => lexicon.idf[stem] ?? 3;
   const answerStems = new Set(contentStems(answer, stop));
@@ -234,12 +337,13 @@ export function gradeRecall(lexicon, ideas, originalText, answer) {
   const weight = { covered: 1, partial: 0.5, missing: 0 };
   const score = Math.round((100 * verdicts.reduce((t, v) => t + weight[v.status], 0)) / Math.max(verdicts.length, 1));
 
+  const ref = referenceText || ideas.join(" ");
   const counts = new Map();
-  for (const s of contentStems(originalText, stop)) counts.set(s, (counts.get(s) ?? 0) + 1);
+  for (const s of contentStems(ref, stop)) counts.set(s, (counts.get(s) ?? 0) + 1);
   const rank = (s) => (lexicon.idf[s] ?? 0) * (1 + Math.log(counts.get(s)));
   const ranked = [...counts.keys()].sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : a > b ? 1 : 0)).slice(0, 25);
   const surface = new Map();
-  for (const t of String(originalText).split(/[^\p{L}-]+/u)) {
+  for (const t of String(ref).split(/[^\p{L}-]+/u)) {
     if ([...t].length < 4) continue;
     const stem = fold(t).slice(0, 6);
     if (!surface.has(stem)) surface.set(stem, t);
@@ -250,8 +354,7 @@ export function gradeRecall(lexicon, ideas, originalText, answer) {
     missingTerms: ranked.filter((s) => !answerStems.has(s)).slice(0, 12).map((s) => surface.get(s) ?? s),
     foundTerms: ranked.filter((s) => answerStems.has(s)).slice(0, 12).map((s) => surface.get(s) ?? s),
     errors: [],
-    feedback: "Evaluare automată pe dispozitiv: fiecare idee esențială este căutată în răspunsul tău după termenii ei cheie " +
-      "(fără diacritice, după rădăcina cuvântului). Nu verifică dacă afirmațiile tale sunt corecte.",
+    feedback: "Verificare offline pe termeni cheie: caută rădăcinile cuvintelor din ideile esențiale. Nu detectează contradicții — conectează AI pe server pentru verificare semantică.",
     grader: "builtin",
   };
 }

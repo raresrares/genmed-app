@@ -1,7 +1,7 @@
 // Dashboard and per-book chapter lists. Mirrors Features/Home/*.swift.
 import { h, surface, sectionTitle, meter, statTile, pill } from "../ui.js";
 import { icon } from "../icons.js";
-import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative } from "../domain.js";
+import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative, mistakeDNA } from "../domain.js";
 
 /** Aggregated progress (same rules as ProgressStats.swift). */
 export function progressStats(ctx, now = Date.now()) {
@@ -66,13 +66,26 @@ export function homeView(ctx) {
       h("h3", { text: title }), h("p", { text: subtitle })));
 
   const quickGrid = h("div", { class: "grid quick" },
-    quick("#/setup/exam", "Simulare", "200 de grile, 4 ore", "timer"),
+    quick("#/setup/exam", "Simulare 950p", "50 CS + 150 CM, 4 ore", "timer"),
     quick("#/setup/wrong", "Grile de reluat", s.wrongDue > 0 ? `${s.wrongDue} de reluat azi` : "Nimic de reluat azi", "redo", s.wrongDue > 0),
-    quick("#/setup/practice", "Antrenament", "Corectură după fiecare grilă", "bolt"),
-    quick("#/setup/pages", "Pe pagini", "Grile din ce ai citit azi", "pages"),
+    quick("#/setup/practice", "Antrenament", "Corectură + UAsk AI", "bolt"),
+    quick("#/setup/pages", "Cu cartea", "Grile strict pe pagini reale", "pages"),
+    quick("#/cifre", "Cifre & Tabele", "Praguri, doze și scoruri", "bolt"),
     quick("#/recall", "Active recall", "Scrie din memorie", "brain"),
-    quick("#/asistent", "Întreabă AI", "Răspunsuri cu citări din manuale", "sparkles"),
+    quick("#/asistent", "UAsk AI", "Citări pe pagină din manuale", "sparkles"),
     quick("#/repetitie", "Flashcarduri", s.cardsDue > 0 ? `${count(s.cardsDue, "card", "carduri")} de repetat` : "Niciun card scadent", "cards", s.cardsDue > 0));
+
+  const allAnswers = data.all("answers");
+  const dna = mistakeDNA(allAnswers, ctx.records([...new Set(allAnswers.map((a) => a.qid))]));
+  const dnaCard = dna.wrongTotal >= 3 ? surface({ class: "stack", style: { gap: "8px" } },
+    h("div", { class: "headline", text: "ADN-ul greșelilor tale" }),
+    h("div", { class: "dna-bar" },
+      dna.cmOver ? pill(`Over-selection CM: ${dna.cmOver}`, { tint: "var(--terracotta)" }) : null,
+      dna.cmUnder ? pill(`Under-selection CM: ${dna.cmUnder}`, { tint: "var(--terracotta)" }) : null,
+      dna.negation ? pill(`Capcane negație: ${dna.negation}`, { tint: "var(--danger)" }) : null,
+      dna.numeric ? pill(`Praguri/cifre: ${dna.numeric}`, { tint: "var(--accent)" }) : null),
+    dna.topWeakChapters.length ? h("div", { class: "footnote", text: "Top ROI de recapitulat: " +
+      dna.topWeakChapters.map((w) => `${content.chapterInfo(w.chapterID)?.title ?? w.chapterID} (-${w.lostPoints}p)`).join(" · ") }) : null) : null;
 
   const specialties = content.books.map((b) => {
     const chs = content.chaptersInBook(b.id);
@@ -94,7 +107,7 @@ export function homeView(ctx) {
 
   return {
     title: "genMed", large: true, tab: "acasa",
-    el: h("div", { class: "stack" }, header, resume, sectionTitle("Începe"), quickGrid, sectionTitle("Specialități"), ...specialties,
+    el: h("div", { class: "stack" }, header, resume, sectionTitle("Începe"), quickGrid, dnaCard, sectionTitle("Specialități"), ...specialties,
       sectionTitle("Progres"), stats),
   };
 }

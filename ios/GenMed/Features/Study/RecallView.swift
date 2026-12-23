@@ -8,9 +8,9 @@ enum RecallGraderChoice: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .keywords: "Automat (idei cheie)"
+        case .keywords: "Verificare termeni cheie (offline)"
         case .onDevice: "AI pe dispozitiv (Apple)"
-        case .server: "AI pe serverul comunității"
+        case .server: "Evaluare AI pe server (semantică)"
         }
     }
 }
@@ -28,10 +28,8 @@ final class RecallModel {
 
     init(chapterID: String) { self.chapterID = chapterID }
 
-    func originalText(in body: ChapterContent) -> String {
-        guard let section else { return "" }
-        let byID = Dictionary(uniqueKeysWithValues: body.paragraphs.map { ($0.pid, $0.text) })
-        return section.pids.compactMap { byID[$0] }.joined(separator: "\n\n")
+    func referenceText() -> String {
+        section?.ideas.joined(separator: "\n") ?? ""
     }
 
     func grade(body: ChapterContent, content: ContentStore, community: CommunityService, context: ModelContext) async {
@@ -39,7 +37,7 @@ final class RecallModel {
         isGrading = true
         error = nil
         defer { isGrading = false }
-        let original = originalText(in: body)
+        let original = referenceText()
         var r: RecallResult
         do {
             switch grader {
@@ -150,7 +148,7 @@ private struct RecallChapterView: View {
                         promptCard(section)
                         if let result = model.result {
                             RecallResultView(result: result, section: section)
-                            originalCard(section, body)
+                            referenceCard(section, info)
                             Button("Altă secțiune") { model.pick(body.recall.randomElement()) }.buttonStyle(.secondary)
                         } else {
                             editor(body)
@@ -241,19 +239,13 @@ private struct RecallChapterView: View {
         Text(text).font(.footnote).foregroundStyle(Theme.textSecondary)
     }
 
-    private func originalCard(_ s: RecallSection, _ body: ChapterContent) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                withAnimation { showOriginal.toggle() }
-            } label: {
-                Label(showOriginal ? "Ascunde textul din manual" : "Compară cu textul din manual",
-                      systemImage: showOriginal ? "chevron.up" : "book")
-            }
-            if showOriginal {
-                SelectableTextView(text: model.originalText(in: body),
-                                   source: PassageSource(chapterID: chapterID, pid: s.pids.first, page: s.page, heading: s.heading))
-            }
+    private func referenceCard(_ s: RecallSection, _ info: ChapterInfo) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Verifică în manualul tipărit").font(.rounded(.subheadline))
+            Text("\(content.book(info.book)?.short ?? info.book) · \(info.title) · p. \(s.page)")
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .surface()
     }
 

@@ -24,3 +24,10 @@ ios/build/
 ios/DerivedData/
 xcuserdata/
 *.xcuserstate
+
+# Sprint 0-3 local generated artifacts
+content-v2/
+backend/*.db*
+backend/.env
+build/
+factory/tematica_2026.txt

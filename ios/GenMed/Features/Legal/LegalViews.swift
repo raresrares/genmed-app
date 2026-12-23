@@ -7,10 +7,10 @@ struct SourcesView: View {
     var body: some View {
         List {
             Section {
-                Text("Fiecare grilă, flashcard creat din manual, rezumat și hartă mentală indică sursa: manualul, capitolul, pagina și, la grile, citatul exact pe care se bazează fiecare variantă. Atinge „Sursa” oriunde apare ca să deschizi pasajul original.")
+                Text("genMed este un instrument original de antrenament aliniat la tematica oficială a examenului de Rezidențiat (Editura Hipocrate, 2021) și la Erata Ministerului Sănătății. Aplicația nu reproduce textul manualelor — fiecare grilă și card de concept indică pagina exactă din manualul tipărit.")
                     .font(.callout)
             }
-            Section("Bibliografie") {
+            Section("Bibliografie oficială (doar referințe de pagină)") {
                 ForEach(content.books) { book in
                     NavigationLink(value: Route.book(book.id)) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -20,13 +20,13 @@ struct SourcesView: View {
                         }
                     }
                 }
-                Text("Paginile citate sunt paginile din fișierul fiecărui capitol, așa cum a fost împărțit manualul.")
+                Text("Paginile indicate sunt numerele reale de pagină din edițiile tipărite incluse în tematica oficială a Ministerului Sănătății.")
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
-            Section("Cum a fost creat conținutul") {
-                info("Grile", "Câte o grilă cu 5 variante pentru un paragraf din manual, scrisă de \(content.index?.questionModel ?? "un model local"). Pentru fiecare variantă modelul a citat textul din manual care o confirmă sau o infirmă; grilele fără citat exact, cele ambigue și cele prea apropiate de subiectele reale de examen au fost eliminate automat.")
-                info("Rezumate, hărți, idei cheie, fraze de completat", "Scrise de \(content.index?.studyModel ?? "un model local") doar din textul capitolului. Frazele și termenii de completat sunt păstrați numai dacă apar cuvânt cu cuvânt în manual.")
-                info("Limite", "Verificarea a fost automată, nu făcută de un medic. Cifrele, dozele și criteriile trebuie verificate în manual înainte de a fi învățate.")
+            Section("Metodologie și verificare") {
+                info("Grile & Analiză pe variante", "Grile originale CS/CM și integrative create din tematica oficială (\(content.index?.questionModel ?? "validare duală")), cu obiective de 10 secunde, indicii clinice și trimitere la pagina din manual.")
+                info("Concepte, Sinteze & Tabele", "Sinteze originale, carduri de concept, praguri numerice și fraze clinice de completat — fără reproducerea textului protejat al cărților.")
+                info("Erata MS & Raportare rapidă", "Aliniere: \(content.index?.erataVersion ?? "MS-2026"). Orice grilă suspectă poate fi raportată într-un tap direct din ecranul de corectură.")
             }
             Section("Versiunea conținutului") {
                 LabeledContent("Versiune", value: content.index?.version ?? "–")

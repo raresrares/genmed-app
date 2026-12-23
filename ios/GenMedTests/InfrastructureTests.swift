@@ -31,8 +31,8 @@ struct FixtureSource: ContentSource {
     }
 
     static let chapter = """
-    {"id":"c0","paragraphs":[{"pid":"Kumar/1#1","page":2,"heading":"H","text":"Text.","questions":1}],"summary":null,
-     "sections":[],"mindmap":{"center":"C","generated":false,"branches":[]},"recall":[],
+    {"id":"c0","summary":null,"sections":[],"concepts":[],"pageGuides":[],
+     "mindmap":{"center":"C","generated":false,"branches":[]},"recall":[],
      "cloze":[{"pid":"Kumar/1#1","page":2,"heading":"H","generated":true,"parts":[{"text":"A "},{"blank":"b"},{"text":"."}]}]}
     """
 
@@ -96,6 +96,35 @@ struct ContentStoreTests {
         let store = ContentStore(source: FixtureSource.valid)
         await store.load()
         await #expect(throws: ContentError.unknownChapter("c7")) { try await store.chapter("c7") }
+    }
+
+    @Test func loadsFormatV2PerChapterFilesAndCutoffs() async throws {
+        let idx2 = """
+        {"format":2,"version":"v2test","builtAt":"2026-12-24T00:00:00Z","erataVersion":"MS-2026",
+         "books":[{"id":"Kumar","title":"Kumar & Clark","short":"Kumar","field":"Medicină internă","examWeight":0.52}],
+         "chapters":[{"id":"c7","book":"Kumar","title":"Cap. 30. Cardiologie","pageFrom":1045,"pageTo":1128,
+                      "questionCount":1,"csCount":0,"cmCount":1,"multihopCount":1,"conceptCount":1,"cutoffDrillCount":1,
+                      "estRealExamHits":40,"yieldTier":"hot","hasSummary":true,"hasAIMindmap":true,"recallCount":0,"clozeCount":0}]}
+        """
+        let q7 = """
+        [{"id":"ms_v2-1","kind":"multihop","pattern":"synthesis","stem":"S","options":["a","b","c","d","e"],
+          "correct":["A","B"],"chapter":"c7","page":1082,"printedPages":[1082],"heading":"IC",
+          "hint":"Indiciu","explanation":"Obiectiv","optionRationales":["C","C","G","G","G"],"conceptIds":["c7-ic"]}]
+        """
+        let cut = """
+        {"drills":[{"id":"cut-1","chapter":"c7","book":"Kumar","printedPage":1082,"category":"cutoff",
+                    "heading":"IC","prompt":"FEVS redusă?","answer":"< 40%","source":"Kumar · p. 1082"}],
+         "roCutoffs":{"scaleMax":950,"passThresholdFraction":0.6,"specialties":[{"name":"Cardiologie","centers":{"București":832}}]}}
+        """
+        let src = FixtureSource(files: ["content-index": idx2, "content-questions-c7": q7, "content-cutoffs": cut])
+        let store = ContentStore(source: src)
+        await store.load()
+        #expect(store.state == .ready)
+        #expect(store.questions["ms_v2-1"]?.page == 1082)
+        #expect(store.questions["ms_v2-1"]?.hint == "Indiciu")
+        let bundle = await store.cutoffs()
+        #expect(bundle.drills.count == 1)
+        #expect(bundle.roCutoffs?.scaleMax == 950)
     }
 }
 
@@ -287,6 +316,29 @@ struct CommunityAPITests {
         noToken.token = nil
         StubProtocol.respond = { _ in Issue.record("no request expected"); return (200, [:], Data()) }
         await #expect(throws: APIError.unauthorized) { try await noToken.community() }
+    }
+
+    @Test func deleteAccountReportChatAndSyncDeltaWork() async throws {
+        StubProtocol.respond = { req in
+            switch (req.httpMethod, req.url?.path) {
+            case ("DELETE", "/api/account"):
+                return (200, [:], Data(#"{"ok":true}"#.utf8))
+            case ("POST", "/api/reports"):
+                return (200, [:], Data(#"{"ok":true}"#.utf8))
+            case ("POST", "/api/chat"):
+                return (200, [:], Data(#"{"answer":"Răspuns","citations":[{"n":1,"cid":"c7","book":"Kumar","chapter":"Cap. 30","heading":"IC","page":1082,"modality":"concept"}],"mode":"simplified","generator":"vllm","warning":null}"#.utf8))
+            case ("POST", "/api/v1/sync"):
+                return (200, [:], Data(#"{"cursor":5,"applied":1,"skipped":0}"#.utf8))
+            default:
+                return (404, [:], Data())
+            }
+        }
+        try await api.deleteAccount()
+        try await api.reportQuestion(.init(qid: "synth-1", chapter: "c7", page: 1082, reason: "typo", note: ""))
+        let chat = try await api.chat(question: "IC tratament", cid: "c7")
+        #expect(chat.citations.first?.page == 1082)
+        let sync = try await api.syncDelta(sinceCursor: 0, changes: [.init(store: "notes", record_id: "n1", payload: ["id": "n1"], deleted: false, updated_at: 100)])
+        #expect(sync.cursor == 5 && sync.applied == 1)
     }
 }
 

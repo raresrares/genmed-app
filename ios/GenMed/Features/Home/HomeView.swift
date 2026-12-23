@@ -92,11 +92,13 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle(text: "Începe")
             LazyVGrid(columns: quickColumns, spacing: 10) {
-                quick("Simulare", "200 de grile, 4 ore", "timer", .setup(.exam, chapter: nil))
+                quick("Simulare 950p", "50 CS + 150 CM, 4 ore", "timer", .setup(.exam, chapter: nil))
                 quick("Grile de reluat", stats.wrongDue > 0 ? "\(stats.wrongDue) de reluat azi" : "Nimic de reluat azi",
                       "arrow.counterclockwise", .setup(.wrong, chapter: nil), badge: stats.wrongDue > 0)
-                quick("Antrenament", "Corectură după fiecare grilă", "bolt", .setup(.practice, chapter: nil))
-                quick("Pe pagini", "Grile din ce ai citit azi", "book.pages", .setup(.pages, chapter: nil))
+                quick("Antrenament", "Corectură + UAsk AI", "bolt", .setup(.practice, chapter: nil))
+                quick("Cu cartea", "Grile strict pe pagini reale", "book.pages", .setup(.pages, chapter: nil))
+                quick("Cifre & Tabele", "Praguri, doze și scoruri", "bolt.fill", .cutoffs(chapter: nil))
+                quick("UAsk AI", "Citări pe pagină din manuale", "sparkles", .assistant(chapter: nil))
                 quick("Active recall", "Scrie din memorie", "brain.head.profile", .recall(chapter: nil))
                 quick("Flashcarduri", stats.cardsDue > 0 ? DateFormatting.count(stats.cardsDue, "card", "carduri") + " de repetat" : "Niciun card scadent",
                       "rectangle.on.rectangle.angled", .study(deck: nil), badge: stats.cardsDue > 0)

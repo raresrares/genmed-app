@@ -26,10 +26,14 @@ struct QuestionRecord: Identifiable, Hashable, Sendable {
     let heading: String?
     let pid: String?
     let explanation: String
-    /// Verbatim quote from the manual for each option (bank questions only; empty strings otherwise).
+    /// Per-option rationales in original option order (legal-scrubbed; never raw textbook quotes).
     let evidence: [String]
     let source: QuestionSource
     let author: String?
+    var kind: String = "single"
+    var pattern: String = "recall"
+    var hint: String = ""
+    var conceptID: String? = nil
 
     var isSingleAnswer: Bool { correct.count == 1 }
     var typeLabel: String { isSingleAnswer ? "CS" : "CM" }
@@ -42,7 +46,8 @@ struct QuestionRecord: Identifiable, Hashable, Sendable {
 extension BankQuestion {
     var record: QuestionRecord {
         QuestionRecord(id: id, stem: stem, options: options, correct: correct, chapterID: chapter, page: page,
-                       heading: heading, pid: pid, explanation: explanation, evidence: evidence, source: .bank, author: nil)
+                       heading: heading, pid: pid, explanation: explanation, evidence: rationales, source: .bank, author: nil,
+                       kind: kind ?? "single", pattern: pattern ?? "recall", hint: hint ?? "", conceptID: conceptIds?.first)
     }
 }
 

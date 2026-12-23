@@ -205,6 +205,7 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ctx.community.sync(); });
   stack = [{ path: pathOf(), title: "" }];
   render(false);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
   await ctx.community.refresh();
   ctx.community.sync();
 }

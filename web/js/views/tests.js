@@ -88,8 +88,7 @@ export function testsHub(ctx) {
       featureTile("#/setup/wrong", "Repetă grilele greșite", "Grilele greșite revin după 1, 3 și 7 zile, până le răspunzi corect de 3 ori la rând.", "redo", due > 0 ? `${due} azi` : null),
       featureTile("#/setup/pages", "Test pe interval de pagini", "Grile strict din paginile citite.", "pages"),
       sectionTitle("Grilele tale"),
-      featureTile("#/grilele-mele", "Grilele mele", "Scrie grile proprii, private sau partajate cu comunitatea.", "pencil"),
-      community ? featureTile("#/comunitate", "Comunitate", "Grilele partajate de alți studenți.", "people") : null,
+      featureTile("#/grilele-mele", "Grilele mele", "Scrie grile proprii, salvate local în browser.", "pencil"),
       sectionTitle("Istoric", tests.length ? (tests.length === 1 ? "1 test" : `${tests.length} teste`) : null),
       tests.length ? tests.slice(0, 3).map((t) => historyRow(ctx, t)) : h("p", { class: "footnote", text: "Testele pe care le începi apar aici." }),
       tests.length ? h("a", { href: "#/istoric", class: "btn secondary", text: "Tot istoricul" }) : null),
@@ -115,7 +114,7 @@ export function historyView(ctx) {
 // ---------------------------------------------------------------- setup
 
 const INTRO = {
-  exam: "Ca la examen: grilele cu complement simplu (4 puncte) apoi cele cu complement multiplu (5 puncte, câte un punct pe variantă), cu 4 ore pentru 200 de grile. Corectura apare la final.",
+  exam: "Format oficial Rezidențiat: 50 CS (4 pct) + 150 CM (5 pct) = 200 de grile (950 puncte maxim), cronometru 4 ore, cu proiecție pe specialități și centre universitare la final.",
   practice: "Alegi capitolele și numărul de grile; după fiecare răspuns vezi corectura, explicația și citatul din manual.",
   wrong: "Grilele la care ai greșit, programate inteligent: revin după 1, 3 și 7 zile și ies din repetare după 3 răspunsuri corecte la rând.",
   pages: "Alege capitolul și paginile citite: primești doar grilele scrise din acele pagini.",
@@ -149,7 +148,6 @@ export function setupView(ctx, mode, query) {
   const sources = mode === "exam" || mode === "practice" ? group("Surse", [
     toggleCell(`Banca de grile (${content.questions.size.toLocaleString("ro-RO")})`, c.includeBank, (v) => set({ includeBank: v })),
     toggleCell("Grilele mele", c.includeMine, (v) => set({ includeMine: v })),
-    toggleCell("Grile din comunitate", c.includeCommunity, (v) => set({ includeCommunity: v })),
     toggleCell("Doar grile nerezolvate", c.unseenOnly, (v) => set({ unseenOnly: v })),
   ]) : null;
 
