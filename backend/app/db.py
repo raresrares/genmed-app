@@ -12,12 +12,13 @@ class Base(DeclarativeBase):
 
 def make_engine(url: str | None = None):
     db_url = url or settings.database_url
-    connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
+    connect_args = {"check_same_thread": False, "timeout": 30} if db_url.startswith("sqlite") else {}
     eng = create_engine(db_url, pool_pre_ping=True, connect_args=connect_args, future=True)
     if db_url.startswith("sqlite"):
         @event.listens_for(eng, "connect")
         def _sqlite_pragma(dbapi_conn, _):
             cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA busy_timeout=30000")
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA journal_mode=WAL")
             cur.close()

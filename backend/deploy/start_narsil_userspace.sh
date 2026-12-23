@@ -28,8 +28,9 @@ fi
 
 pkill -f "uvicorn app.main:app" 2>/dev/null || true
 sleep 1
+.venv/bin/python -c "from app.db import init_db; init_db()"
 nohup .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8790 --workers 2 --proxy-headers --forwarded-allow-ips='*' > ~/genmed-prod/uvicorn.log 2>&1 < /dev/null &
-sleep 3
+sleep 4
 curl -sf http://127.0.0.1:8790/health && echo ""
 curl -s -o /dev/null -w "genmed_status=%{http_code}\n" http://127.0.0.1:8790/genmed/
 curl -s -o /dev/null -w "paragraphs_status=%{http_code}\n" http://127.0.0.1:8790/api/paragraphs
