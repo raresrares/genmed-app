@@ -1,0 +1,201 @@
+{
+  "format": 1,
+  "app": "genMed",
+  "exportedAt": "2026-12-21T12:00:00Z",
+  "contentVersion": "test",
+  "tests": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "title": "Simulare de examen",
+      "mode": "exam",
+      "createdAt": "2026-12-20T08:00:00Z",
+      "finishedAt": "2026-12-20T09:00:00Z",
+      "live": false,
+      "timeLimit": 3600,
+      "items": [
+        {
+          "qid": "q1",
+          "perm": [
+            4,
+            3,
+            2,
+            1,
+            0
+          ]
+        },
+        {
+          "qid": "u-00000000-0000-4000-8000-000000000005",
+          "perm": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "flagged": [
+        "q1"
+      ],
+      "currentIndex": 1,
+      "score": 4,
+      "maxScore": 9,
+      "exactCount": 1,
+      "answers": [
+        {
+          "qid": "q1",
+          "selected": [
+            "C"
+          ],
+          "exact": true,
+          "points": 4,
+          "maxPoints": 4,
+          "answeredAt": "2026-12-20T08:30:00Z"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "title": "Antrenament",
+      "mode": "practice",
+      "createdAt": "2026-12-21T08:00:00Z",
+      "live": true,
+      "timeLimit": 0,
+      "items": [
+        {
+          "qid": "q2",
+          "perm": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "flagged": [],
+      "currentIndex": 0,
+      "answers": []
+    }
+  ],
+  "notes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "title": "Notă",
+      "body": "„citat”\nrândul doi",
+      "tags": [
+        "cardio"
+      ],
+      "chapterID": "c0",
+      "pid": "Kumar/1#1",
+      "page": 2,
+      "createdAt": "2026-12-20T10:00:00Z",
+      "updatedAt": "2026-12-20T11:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "title": "Fără sursă",
+      "body": "",
+      "tags": [],
+      "createdAt": "2026-12-20T10:00:00Z",
+      "updatedAt": "2026-12-20T10:00:00Z"
+    }
+  ],
+  "questions": [
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "stem": "Întrebare?",
+      "options": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ],
+      "correct": [
+        "B"
+      ],
+      "explanation": "Pentru că.",
+      "chapterID": "c0",
+      "visibility": "shared",
+      "createdAt": "2026-12-20T10:00:00Z",
+      "updatedAt": "2026-12-20T10:00:00Z"
+    }
+  ],
+  "decks": [
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Flashcarduri",
+      "createdAt": "2026-12-20T10:00:00Z",
+      "cards": [
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "front": "Față",
+          "back": "Spate",
+          "chapterID": "c0",
+          "pid": "Kumar/1#1",
+          "page": 2,
+          "ease": 2.15,
+          "intervalDays": 7.2,
+          "reps": 3,
+          "lapses": 1,
+          "due": "2026-12-28T10:00:00Z",
+          "createdAt": "2026-12-20T10:00:00Z"
+        }
+      ]
+    }
+  ],
+  "recall": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "sectionKey": "c0|Secțiune",
+      "heading": "Secțiune",
+      "chapterID": "c0",
+      "answer": "răspuns scris din memorie",
+      "result": {
+        "score": 50,
+        "ideas": [
+          {
+            "idea": "Prima idee.",
+            "status": "covered"
+          },
+          {
+            "idea": "A doua idee.",
+            "status": "missing"
+          },
+          {
+            "idea": "A treia.",
+            "status": "partial"
+          }
+        ],
+        "missingTerms": [
+          "termen"
+        ],
+        "foundTerms": [],
+        "errors": [],
+        "feedback": "Evaluare automată.",
+        "grader": "builtin"
+      },
+      "createdAt": "2026-12-20T12:00:00Z"
+    }
+  ],
+  "cloze": [
+    {
+      "pid": "Kumar/1#1",
+      "chapterID": "c0",
+      "right": 1,
+      "total": 2,
+      "createdAt": "2026-12-20T12:30:00Z"
+    }
+  ],
+  "events": [
+    {
+      "kind": "answer",
+      "at": "2026-12-20T08:30:00Z"
+    },
+    {
+      "kind": "reading",
+      "at": "2026-12-21T08:00:00Z"
+    }
+  ]
+}

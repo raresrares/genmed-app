@@ -1,0 +1,45 @@
+import SwiftData
+import SwiftUI
+
+/// Gate: the medical disclaimer must be accepted before anything else; then content loads.
+struct RootView: View {
+    @Environment(ContentStore.self) private var content
+    @Environment(CommunityService.self) private var community
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(DisclaimerView.acceptedKey) private var acceptedVersion = 0
+
+    var body: some View {
+        Group {
+            if acceptedVersion < DisclaimerView.version {
+                NavigationStack {
+                    DisclaimerView(mode: .onboarding) { acceptedVersion = DisclaimerView.version }
+                }
+            } else {
+                switch content.state {
+                case .loading:
+                    ProgressView("Se încarcă grilele și capitolele…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.background.ignoresSafeArea())
+                case .failed(let message):
+                    ContentUnavailableView {
+                        Label("Conținutul nu a putut fi încărcat", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(message)
+                    } actions: {
+                        Button("Reîncearcă") { Task { await content.load() } }
+                    }
+                    .screenBackground()
+                case .ready:
+                    MainTabView()
+                }
+            }
+        }
+        .task { await content.load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, acceptedVersion >= DisclaimerView.version {
+                Task { await community.sync(context: context) }
+            }
+        }
+    }
+}

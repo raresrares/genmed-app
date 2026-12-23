@@ -1,0 +1,3 @@
+{"pid": "Fixture/1#0", "book": "Kumar", "chapter": "Cap 1. Capitol de test", "file": "1.pdf", "idx": 0, "page": 1, "heading": "Cuprins", "n_synthetic_questions": 0, "text": "Cuprins al capitolului de test."}
+{"pid": "Fixture/1#1", "book": "Kumar", "chapter": "Cap 1. Capitol de test", "file": "1.pdf", "idx": 1, "page": 2, "heading": "Prima secțiune", "n_synthetic_questions": 1, "text": "Aceasta este o propoziție de test despre primul subiect. A doua propoziție adaugă detalii despre subiect."}
+{"pid": "Fixture/2#1", "book": "Lawrence", "chapter": "Cap 2. Alt capitol", "file": "2.pdf", "idx": 1, "page": 3, "heading": "A doua secțiune", "n_synthetic_questions": 1, "text": "Un paragraf de test pentru al doilea capitol. Conține termeni inventați pentru verificare."}

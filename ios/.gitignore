@@ -1,0 +1,8 @@
+# Generated from the private dataset (contains textbook text): rebuild with tools/build_content.py, never commit.
+GenMed/Resources/Content/
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+# Personal signing team.
+Config/Local.xcconfig

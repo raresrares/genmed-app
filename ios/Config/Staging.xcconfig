@@ -1,0 +1,5 @@
+#include "Shared.xcconfig"
+
+// Staging: same build as Release, pointed at the staging server. Set the URL before archiving a staging build.
+PRODUCT_BUNDLE_IDENTIFIER = ro.genmed.app.staging
+COMMUNITY_BASE_URL =

@@ -1,0 +1,26 @@
+# OS & editor
+.DS_Store
+.claude/
+*.swp
+
+# Python & Node
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+
+# Local SQLite database & private textbook data
+app/app.db
+app/app.db-shm
+app/app.db-wal
+app/data/
+export/
+
+# Xcode / iOS build artifacts & private bundled content
+ios/GenMed/Resources/Content/
+ios/Config/Local.xcconfig
+ios/build/
+ios/DerivedData/
+xcuserdata/
+*.xcuserstate

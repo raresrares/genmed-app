@@ -1,0 +1,6 @@
+# Local databases with user accounts and progress.
+app.db
+app.db-*
+# Derived from the private dataset (book text, quotes).
+data/
+__pycache__/

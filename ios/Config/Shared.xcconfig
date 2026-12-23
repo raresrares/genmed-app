@@ -1,0 +1,12 @@
+// Settings shared by every build configuration. No secrets in this file (it is committed).
+PRODUCT_BUNDLE_IDENTIFIER = ro.genmed.app
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+
+// Feature flags (read at runtime from Info.plist by FeatureFlags).
+AM_FEATURE_COMMUNITY = YES
+AM_FEATURE_ON_DEVICE_AI = YES
+
+// Signing for real devices: DEVELOPMENT_TEAM (and, if needed, your own bundle id) go in Config/Local.xcconfig,
+// which is not committed. Simulator builds and CI work without it.
+#include? "Local.xcconfig"
