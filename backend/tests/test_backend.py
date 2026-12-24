@@ -16,9 +16,19 @@ if not (_default_content / "content-index.json").exists():
     (_fx / "content-index.json").write_text(json.dumps({
         "format": 2, "version": "ci-fixture", "builtAt": "2026-12-24T00:00:00Z",
         "books": [{"id": "Kumar", "title": "Kumar & Clark", "short": "Kumar", "field": "Medicină internă"}],
-        "chapters": [{"id": "c7", "book": "Kumar", "title": "Cap. 30. Cardiologie", "pageFrom": 1045, "pageTo": 1128,
-                      "printedRanges": [[1045, 1128]], "questionCount": 1, "hasSummary": True, "hasAIMindmap": True, "recallCount": 0, "clozeCount": 0}],
+        "chapters": [
+            {"id": "c0", "book": "Kumar", "title": "Cap. 10. ATI (Preview)", "pageFrom": 1, "pageTo": 20,
+             "printedRanges": [[1, 20]], "questionCount": 1, "hasSummary": True, "hasAIMindmap": False, "recallCount": 0, "clozeCount": 0},
+            {"id": "c7", "book": "Kumar", "title": "Cap. 30. Cardiologie", "pageFrom": 1045, "pageTo": 1128,
+             "printedRanges": [[1045, 1128]], "questionCount": 1, "hasSummary": True, "hasAIMindmap": True, "recallCount": 0, "clozeCount": 0},
+        ],
     }), encoding="utf-8")
+    (_fx / "content-questions-c0.json").write_text(json.dumps([{
+        "id": "synth-0", "kind": "single", "pattern": "recall", "stem": "ATI preview question:",
+        "options": ["a", "b", "c", "d", "e"], "correct": ["A"], "chapter": "c0", "page": 5,
+        "printedPages": [5], "heading": "ATI", "hint": "Hint",
+        "explanation": "Exp", "optionRationales": ["C", "G", "G", "G", "G"],
+    }]), encoding="utf-8")
     (_fx / "content-questions-c7.json").write_text(json.dumps([{
         "id": "synth-1", "kind": "single", "pattern": "recall", "stem": "Insuficiența cardiacă cu FEVS redusă:",
         "options": ["FEVS <40%", "o2", "o3", "o4", "o5"], "correct": ["A"], "chapter": "c7", "page": 1082,
