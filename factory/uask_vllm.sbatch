@@ -19,7 +19,8 @@ export PYTHONUNBUFFERED=1
 MODEL="${MODEL:-Qwen/Qwen3.6-27B-FP8}"
 PORT="${PORT:-8000}"
 
-echo "== UASK_NODE=$(hostname) PORT=$PORT MODEL=$MODEL JOB=${SLURM_JOB_ID:-local} START=$(date) =="
+VLAN33_IP=$(ip -4 -o addr show | awk '$4 ~ /^172\.33\./ {sub(/\/.*/, "", $4); print $4; exit}')
+echo "== UASK_NODE=$(hostname) VLAN33_IP=${VLAN33_IP:-$(hostname)} PORT=$PORT MODEL=$MODEL JOB=${SLURM_JOB_ID:-local} START=$(date) =="
 exec vllm serve "$MODEL" \
   --served-model-name app-grader \
   --host 0.0.0.0 \

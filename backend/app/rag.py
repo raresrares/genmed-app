@@ -236,6 +236,18 @@ class RAGEngine:
         except Exception as e:
             return {"available": False, "reason": f"vLLM indisponibil ({type(e).__name__})"}
 
+    def _complete(self, payload: dict) -> str:
+        body = {**payload, "chat_template_kwargs": {"enable_thinking": False}}
+        url = f"{settings.llm_url.rstrip('/')}/chat/completions"
+        with httpx.Client(timeout=settings.llm_timeout_seconds) as cli:
+            r = cli.post(url, headers=self._headers(), json=body)
+            if r.status_code == 400:
+                body.pop("chat_template_kwargs", None)
+                r = cli.post(url, headers=self._headers(), json=body)
+            r.raise_for_status()
+            raw = r.json()["choices"][0]["message"]["content"] or ""
+        return re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
+
     def chat(self, question: str, mode: str = "simplified", cid: str | None = None, k: int = 5, use_llm: bool = True) -> dict:
         self.load()
         hits = self.search_docs(question, cid=cid, limit=k)
@@ -279,10 +291,7 @@ class RAGEngine:
                 }],
             }
             try:
-                with httpx.Client(timeout=settings.llm_timeout_seconds) as cli:
-                    r = cli.post(f"{settings.llm_url.rstrip('/')}/chat/completions", headers=self._headers(), json=payload)
-                    r.raise_for_status()
-                    ans = r.json()["choices"][0]["message"]["content"].strip()
+                ans = self._complete(payload)
                 out = {
                     "answer": ans, "citations": citations, "mode": mode,
                     "generator": f"vllm:{self.resolve_model()}", "warning": None, "cached": False,
@@ -339,10 +348,7 @@ class RAGEngine:
                     ),
                 }],
             }
-            with httpx.Client(timeout=settings.llm_timeout_seconds) as cli:
-                r = cli.post(f"{settings.llm_url.rstrip('/')}/chat/completions", headers=self._headers(), json=payload)
-                r.raise_for_status()
-                txt = r.json()["choices"][0]["message"]["content"]
+            txt = self._complete(payload)
             m = re.search(r"\{.*\}", txt, re.S)
             parsed = json.loads(m.group(0))
             return {
