@@ -1,0 +1,5 @@
+// Copy to ios/Config/Local.xcconfig (gitignored) before archiving for TestFlight / App Store Connect.
+// Find your 10-character Team ID at https://developer.apple.com/account -> Membership details.
+DEVELOPMENT_TEAM = YOUR_APPLE_TEAM_ID
+// Optional: change only if ro.genmed.app is already taken in App Store Connect.
+// PRODUCT_BUNDLE_IDENTIFIER = ro.genmed.app
