@@ -7,9 +7,21 @@ installDOM();
 const { uuid } = await import("../js/db.js");
 const { h, clear, pill, meter, surface, emptyState, segmented, toggleCell, stepperCell, select } = await import("../js/ui.js");
 
-test("uuid produces uppercase UUIDs matching iOS backup format", () => {
-  const id = uuid();
-  assert.match(id, /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/);
+test("uuid produces uppercase UUIDs matching iOS backup format, including HTTP fallback without randomUUID", () => {
+  const re = /^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/;
+  assert.match(uuid(), re);
+  const orig = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: { getRandomValues: (arr) => orig.value.getRandomValues(arr) },
+  });
+  try {
+    const id = uuid();
+    assert.match(id, re);
+    assert.notEqual(id, uuid());
+  } finally {
+    Object.defineProperty(globalThis, "crypto", orig);
+  }
 });
 
 test("InMemoryData answerHistory excludes unfinished exam drafts and sorts chronologically", async () => {

@@ -25,8 +25,22 @@ const MIGRATIONS = [
   },
 ];
 
-/** Upper-case UUIDs, the format the iOS app uses, so ids survive a backup round trip unchanged. */
-export const uuid = () => crypto.randomUUID().toUpperCase();
+/** Upper-case UUIDv4 matching iOS format; falls back to getRandomValues on plain HTTP origins where randomUUID is absent. */
+export function uuid() {
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID().toUpperCase();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
 const done = (tx) => new Promise((resolve, reject) => {
