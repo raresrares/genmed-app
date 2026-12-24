@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(ContentStore.self) private var content
     @Environment(CommunityService.self) private var community
     @Environment(StoreKitManager.self) private var storeKit
+    @Environment(CandidateProfileStore.self) private var profile
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(DisclaimerView.acceptedKey) private var acceptedVersion = 0
@@ -36,7 +37,13 @@ struct RootView: View {
                     }
                     .screenBackground()
                 case .ready:
-                    MainTabView()
+                    if !skipDisclaimerForUITests && !profile.completed {
+                        NavigationStack {
+                            CandidateProfileView(onboarding: true)
+                        }
+                    } else {
+                        MainTabView()
+                    }
                 }
             }
         }

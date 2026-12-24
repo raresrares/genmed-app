@@ -439,6 +439,90 @@ export function relative(ms, now = Date.now()) {
 export const DEFAULT_EXAM_DATE = "2027-11-14";
 export const DEFAULT_DAILY_GOAL = 50;
 
+export const CANDIDATE_STAGES = {
+  prima_trecere: {
+    id: "prima_trecere",
+    label: "Prima trecere",
+    shortDesc: "Citesc manualele prima oară, capitol cu capitol.",
+    recommendedGoal: 30,
+  },
+  recapitulare: {
+    id: "recapitulare",
+    label: "Recapitulare",
+    shortDesc: "Am parcurs o parte din materie și fac grile constant.",
+    recommendedGoal: 50,
+  },
+  sprint_final: {
+    id: "sprint_final",
+    label: "Sprint final",
+    shortDesc: "Recapitulez intensiv și dau simulări complete de 950p.",
+    recommendedGoal: 100,
+  },
+};
+
+export function normalizeProfile(raw = null) {
+  const stage = raw && CANDIDATE_STAGES[raw.stage] ? raw.stage : "recapitulare";
+  const dailyGoal = Math.max(10, Math.min(300, Math.round(Number(raw?.dailyGoal) || CANDIDATE_STAGES[stage].recommendedGoal)));
+  const coveredChapters = Array.isArray(raw?.coveredChapters)
+    ? [...new Set(raw.coveredChapters.filter((x) => typeof x === "string" && x.length > 0))]
+    : [];
+  return { stage, dailyGoal, coveredChapters, completed: !!raw?.completed };
+}
+
+/**
+ * Tailors the Home primary CTA and 4 daily quick tiles to the student's current stage,
+ * without hiding any feature from the main tabs. Pure & unit-tested (mirrors iOS CandidateProfile.swift).
+ */
+export function candidateHomePlan(profile, stats = {}) {
+  const p = normalizeProfile(profile);
+  const wrongDue = Number(stats.wrongDue) || 0;
+  const cardsDue = Number(stats.cardsDue) || 0;
+
+  if (p.stage === "prima_trecere") {
+    return {
+      stage: CANDIDATE_STAGES.prima_trecere,
+      primaryCTA: wrongDue >= 5
+        ? { href: "#/setup/wrong", label: `Reia ${count(wrongDue, "grilă greșită", "grile greșite")} azi` }
+        : { href: "#/setup/pages", label: "Test pe paginile citite azi" },
+      tiles: [
+        { href: "#/setup/pages", title: "Cu cartea", subtitle: "Grile strict pe paginile citite azi", icon: "pages", badge: false },
+        { href: "#/studiu", title: "Capitole & Sinteze", subtitle: "Book-Companion, concepte și mindmap", icon: "book", badge: false },
+        { href: "#/setup/practice", title: "Antrenament", subtitle: "Exersezi pe loc cu explicații", icon: "bolt", badge: false },
+        { href: "#/asistent", title: "UAsk AI", subtitle: "Întreabă sau caută în manuale", icon: "sparkles", badge: false },
+      ],
+    };
+  }
+
+  if (p.stage === "sprint_final") {
+    return {
+      stage: CANDIDATE_STAGES.sprint_final,
+      primaryCTA: wrongDue >= 10
+        ? { href: "#/setup/wrong", label: `Curăță ${count(wrongDue, "grilă greșită", "grile greșite")} azi` }
+        : { href: "#/setup/exam", label: "Începe o simulare 950p" },
+      tiles: [
+        { href: "#/setup/exam", title: "Simulare 950p", subtitle: "200 grile, 4 ore, proiecție centre", icon: "timer", badge: false },
+        { href: "#/setup/wrong", title: "Repetă greșelile", subtitle: wrongDue > 0 ? `${wrongDue} de reluat azi` : "Nimic restant azi", icon: "redo", badge: wrongDue > 0 },
+        { href: "#/cifre", title: "Cifre & Tabele", subtitle: "Drill rapid de praguri și doze", icon: "bolt", badge: false },
+        { href: "#/repetitie", title: "Flashcarduri", subtitle: cardsDue > 0 ? `${count(cardsDue, "card", "carduri")} azi` : "Repetiție spațiată SM-2", icon: "cards", badge: cardsDue > 0 },
+      ],
+    };
+  }
+
+  // Default: recapitulare
+  return {
+    stage: CANDIDATE_STAGES.recapitulare,
+    primaryCTA: wrongDue > 0
+      ? { href: "#/setup/wrong", label: `Reia ${count(wrongDue, "grilă greșită", "grile greșite")} azi` }
+      : { href: "#/setup/practice", label: p.coveredChapters.length ? `Antrenament (${count(p.coveredChapters.length, "capitol parcurs", "capitole parcurse")})` : "Începe un antrenament rapid" },
+    tiles: [
+      { href: "#/setup/practice", title: "Antrenament", subtitle: "Pe capitolele parcurse, cu explicații", icon: "bolt", badge: false },
+      { href: "#/setup/wrong", title: "Repetă greșelile", subtitle: wrongDue > 0 ? `${wrongDue} de reluat azi` : "Revii la grilele greșite", icon: "redo", badge: wrongDue > 0 },
+      { href: "#/cifre", title: "Cifre & Tabele", subtitle: "Praguri clinice și scoruri rapide", icon: "pages", badge: false },
+      { href: "#/recall", title: "Active recall", subtitle: "Scrii din memorie ideile cheie", icon: "brain", badge: false },
+    ],
+  };
+}
+
 /** Days remaining until the Romanian Rezidențiat exam date. Pure, unit-tested. */
 export function examCountdown(examDateIso = DEFAULT_EXAM_DATE, now = Date.now()) {
   const parsed = Date.parse(`${examDateIso}T09:00:00Z`);

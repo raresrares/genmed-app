@@ -13,10 +13,10 @@ struct HomeView: View {
     @Environment(ContentStore.self) private var content
     @Environment(CommunityService.self) private var community
     @Environment(StoreKitManager.self) private var storeKit
+    @Environment(CandidateProfileStore.self) private var profile
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<TestSession> { $0.finishedAt == nil }, sort: \TestSession.createdAt, order: .reverse)
     private var unfinished: [TestSession]
-    @AppStorage(DailyGoal.storageKey) private var dailyGoalTarget = DailyGoal.defaultTarget
     @State private var selectedTab: Tab = .azi
     @State private var stats = ProgressStats()
     @State private var dna = MistakeDNA.Summary(totalWrong: 0, cmOverSelect: 0, cmUnderSelect: 0, negationTraps: 0, numericTraps: 0, topWeakChapters: [])
@@ -102,19 +102,27 @@ struct HomeView: View {
         }
     }
 
+    private var plan: CandidateHomePlan.Plan {
+        CandidateHomePlan.build(profile: profile.data, wrongDue: stats.wrongDue, cardsDue: stats.cardsDue)
+    }
+
     private var examCountdownCard: some View {
         let days = ExamCountdown.daysLeft()
-        let goal = DailyGoal.progress(answeredToday: stats.answeredToday, target: dailyGoalTarget)
+        let goal = DailyGoal.progress(answeredToday: stats.answeredToday, target: profile.dailyGoal)
         let isPro = storeKit.isPro || community.isProOnServer
         return VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 6) {
                 Pill(text: "\(days) zile până la Rezidențiat", tint: Theme.terracotta)
+                NavigationLink { CandidateProfileView(onboarding: false) } label: {
+                    Pill(text: "\(plan.stage.label) ✎", tint: Theme.accent)
+                }
+                .buttonStyle(.plain)
                 Spacer()
                 if isPro {
-                    Pill(text: "genMed Pro ✓", tint: Theme.success)
+                    Pill(text: "Pro ✓", tint: Theme.success)
                 } else {
                     NavigationLink { UpgradeView() } label: {
-                        Pill(text: "genMed Pro →", tint: Theme.accent)
+                        Pill(text: "Pro →", tint: Theme.accent)
                     }
                     .buttonStyle(.plain)
                 }
@@ -134,18 +142,13 @@ struct HomeView: View {
     private var primaryCTA: some View {
         if let test = unfinished.first {
             resumeCard(test)
-        } else if stats.wrongDue > 0 {
-            NavigationLink(value: Route.setup(.wrong, chapter: nil)) {
-                Text("Reia \(DateFormatting.count(stats.wrongDue, "grilă greșită", "grile greșite")) azi")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.primary)
         } else {
-            NavigationLink(value: Route.setup(.practice, chapter: nil)) {
-                Text("Începe un antrenament rapid")
+            NavigationLink(value: plan.primaryCTA.route) {
+                Text(plan.primaryCTA.label)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.primary)
+            .accessibilityIdentifier("home.primaryCTA")
         }
     }
 
@@ -168,10 +171,9 @@ struct HomeView: View {
 
     private var dailyActions: some View {
         LazyVGrid(columns: quickColumns, spacing: 10) {
-            quick("Antrenament", "Exersezi pe loc cu explicații", "bolt", .setup(.practice, chapter: nil))
-            quick("Simulare", "Test cronometrat oficial", "timer", .setup(.exam, chapter: nil))
-            quick("Cu cartea", "Grile strict pe paginile citite", "book.pages", .setup(.pages, chapter: nil))
-            quick("UAsk AI", "Întreabă sau caută rapid", "sparkles", .assistant(chapter: nil))
+            ForEach(plan.tiles) { t in
+                quick(t.title, t.subtitle, t.icon, t.route, badge: t.badge)
+            }
         }
     }
 

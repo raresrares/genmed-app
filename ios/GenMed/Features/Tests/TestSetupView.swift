@@ -71,6 +71,7 @@ struct TestSetupView: View {
 
     @Environment(ContentStore.self) private var content
     @Environment(CommunityService.self) private var community
+    @Environment(CandidateProfileStore.self) private var profile
     @Environment(\.modelContext) private var context
     @Environment(Router.self) private var router
     @State private var config: TestConfig
@@ -78,6 +79,7 @@ struct TestSetupView: View {
     @State private var includeNotDue = false
     @State private var showChapters = false
     @State private var showAdvanced = false
+    @State private var didApplyProfileChapters = false
     @State private var myQuestionCount = 0
     @State private var error: String?
 
@@ -146,7 +148,13 @@ struct TestSetupView: View {
         .sheet(isPresented: $showChapters) {
             ChapterPickerSheet(selection: $config.chapterIDs, single: mode == .pages)
         }
-        .onAppear(perform: recount)
+        .onAppear {
+            if !didApplyProfileChapters && presetChapter == nil && mode != .pages && config.chapterIDs.isEmpty && !profile.coveredChapters.isEmpty {
+                config.chapterIDs = profile.coveredChapters.filter { content.chapterInfo($0) != nil }
+                didApplyProfileChapters = true
+            }
+            recount()
+        }
         .onChange(of: config) { _, _ in recount() }
         .onChange(of: includeNotDue) { _, _ in recount() }
     }
@@ -174,6 +182,14 @@ struct TestSetupView: View {
             if !config.chapterIDs.isEmpty {
                 Text(content.chapters.filter { config.chapterIDs.contains($0.id) }.map(\.title).joined(separator: ", "))
                     .font(.footnote).foregroundStyle(Theme.textSecondary).lineLimit(3)
+                if presetChapter == nil && !profile.coveredChapters.isEmpty {
+                    HStack {
+                        Pill(text: "Din capitolele parcurse", tint: Theme.accent)
+                        Spacer()
+                        Button("Folosește toate") { config.chapterIDs = [] }
+                            .font(.caption.weight(.medium))
+                    }
+                }
             }
         }
     }

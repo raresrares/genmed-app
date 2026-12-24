@@ -6,6 +6,7 @@ import { startDiagnostics, log } from "./diagnostics.js";
 import { h, clear, loadingTip, emptyState, button, overlayOpen, closeOverlays, focusIndex, focusAt } from "./ui.js";
 import { icon } from "./icons.js";
 import { disclaimerScreen, DISCLAIMER_VERSION } from "./views/legal.js";
+import { profileOnboardingScreen } from "./views/profile.js";
 import { routes, matchRoute } from "./views/routes.js";
 import { openNoteEditor, openCardEditor } from "./views/editors.js";
 
@@ -203,6 +204,11 @@ async function start() {
     clear(app).appendChild(h("div", { class: "column" }, emptyState("warning", "Conținutul nu a putut fi încărcat", e.message,
       button("Reîncearcă", () => location.reload(), { kind: "secondary" }))));
     return;
+  }
+  if (!ctx.data.kv("profile.completed", false)) {
+    await new Promise((resolve) => {
+      clear(app).appendChild(profileOnboardingScreen(ctx, resolve));
+    });
   }
   clear(app).append(navbar, main, tabbar);
   window.addEventListener("hashchange", onHashChange);

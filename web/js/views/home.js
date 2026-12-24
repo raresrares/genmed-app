@@ -1,7 +1,8 @@
 // Dashboard and per-book chapter lists. Simplified 3-tab Home layout (Azi · Manuale · Progres) to eliminate overwhelm.
 import { h, clear, surface, meter, statTile, pill, segmented, tipCard } from "../ui.js";
 import { icon } from "../icons.js";
-import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative, mistakeDNA, examCountdown, dailyGoalProgress, DEFAULT_DAILY_GOAL } from "../domain.js";
+import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative, mistakeDNA, examCountdown, dailyGoalProgress, candidateHomePlan } from "../domain.js";
+import { readProfile } from "./profile.js";
 
 let homeTab = "azi"; // "azi" | "manuale" | "progres"
 
@@ -44,8 +45,10 @@ export function homeView(ctx) {
   const { content, data, community } = ctx;
   const s = progressStats(ctx);
   const unfinished = data.all("tests").filter((t) => t.finishedAt == null).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const profile = readProfile(data);
+  const plan = candidateHomePlan(profile, s);
   const countdown = examCountdown();
-  const goal = dailyGoalProgress(s.answeredToday, data.kv("study.dailyGoal", DEFAULT_DAILY_GOAL));
+  const goal = dailyGoalProgress(s.answeredToday, profile.dailyGoal);
   const isFree = !community?.entitlement?.tier || community.entitlement.tier === "free";
 
   const header = h("div", { class: "row", style: { alignItems: "center" } },
@@ -59,16 +62,17 @@ export function homeView(ctx) {
       h("div", { class: "caption", text: s.streak === 1 ? "zi" : "zile" })));
 
   const examCard = surface({ class: "stack", style: { gap: "8px" }, "data-testid": "home-countdown" },
-    h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap", alignItems: "center" } },
+    h("div", { class: "row", style: { gap: "6px", flexWrap: "wrap", alignItems: "center" } },
       pill(`${countdown.daysLeft} zile până la Rezidențiat`, { tint: "var(--terracotta)" }),
+      h("a", { href: "#/profil", "data-testid": "home-stage-pill", class: "pill", style: { color: "var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, transparent)" }, text: `${plan.stage.label} ✎` }),
       h("span", { class: "spacer" }),
-      isFree ? h("a", { href: "#/abonament", class: "pill", style: { color: "var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, transparent)" }, text: "genMed Pro →" }) : pill("genMed Pro ✓", { tint: "var(--success)" })),
+      isFree ? h("a", { href: "#/abonament", class: "pill", style: { color: "var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, transparent)" }, text: "Pro →" }) : pill("Pro ✓", { tint: "var(--success)" })),
     h("div", { class: "row", style: { alignItems: "baseline" } },
       h("div", { class: "footnote", style: { flex: "1" }, text: goal.reached ? `Obiectiv atins (${goal.answered}/${goal.target} grile) ✓` : `Obiectiv azi: ${goal.answered} / ${goal.target} grile` }),
-      h("a", { href: "#/setari", class: "caption", text: "Schimbă" })),
+      h("a", { href: "#/profil", class: "caption", text: "Modifică" })),
     meter(goal.fraction));
 
-  // Single clear primary action so the student always knows where to start
+  // Single clear primary action tailored to candidate stage (always resumes unfinished test first)
   const primaryCTA = unfinished
     ? h("a", { href: `#/test/${unfinished.id}`, class: "surface row", style: { color: "var(--text)", gap: "12px", borderColor: "var(--accent)" } },
         h("span", { style: { color: "var(--accent)" } }, icon("play", 32)),
@@ -76,9 +80,7 @@ export function homeView(ctx) {
           h("div", { class: "headline", text: `Continuă: ${unfinished.title}` }),
           h("div", { class: "footnote", text: `${data.answersOf(unfinished.id).length} din ${unfinished.items.length} · ${relative(unfinished.createdAt)}` }),
           h("div", { style: { marginTop: "6px" } }, meter(data.answersOf(unfinished.id).length / Math.max(1, unfinished.items.length)))))
-    : s.wrongDue > 0
-      ? h("a", { href: "#/setup/wrong", class: "btn primary", text: `Reia ${count(s.wrongDue, "grilă greșită", "grile greșite")} azi` })
-      : h("a", { href: "#/setup/practice", class: "btn primary", text: "Începe un antrenament rapid" });
+    : h("a", { href: plan.primaryCTA.href, "data-testid": "home-primary-cta", class: "btn primary", text: plan.primaryCTA.label });
 
   const quick = (href, title, subtitle, iconName, badge = false) => h("a", { href, class: "surface tight" },
     h("div", { class: "quick-tile" },
@@ -102,11 +104,7 @@ export function homeView(ctx) {
 
     if (homeTab === "azi") {
       panel.append(
-        h("div", { class: "grid quick2" },
-          quick("#/setup/practice", "Antrenament", "Alegi capitolele și exersezi pe loc", "bolt"),
-          quick("#/setup/exam", "Simulare", "Test cronometrat în format oficial", "timer"),
-          quick("#/setup/pages", "Cu cartea", "Grile strict pe paginile citite", "pages"),
-          quick("#/asistent", "UAsk AI", "Întreabă sau caută în manuale", "sparkles")),
+        h("div", { class: "grid quick2" }, plan.tiles.map((t) => quick(t.href, t.title, t.subtitle, t.icon, t.badge))),
         tipCard(),
       );
     } else if (homeTab === "manuale") {

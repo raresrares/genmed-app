@@ -1,7 +1,8 @@
 // Settings, community account, backup and diagnostics. Mirrors Features/Settings/SettingsView.swift.
 import { h, redraw, group, cell, stepperCell, button, segmented, dialog, download, logo, toast } from "../ui.js";
 import { icon } from "../icons.js";
-import { count, dayKey, shortDate, exportAnkiTSV, DEFAULT_DAILY_GOAL } from "../domain.js";
+import { count, dayKey, shortDate, exportAnkiTSV, CANDIDATE_STAGES } from "../domain.js";
+import { readProfile } from "./profile.js";
 import { exportBackup, parseBackup, backupToRecords } from "../backup.js";
 import { api } from "../community.js";
 import { log, logLines, errorLines, clearLog } from "../diagnostics.js";
@@ -14,19 +15,23 @@ export function settingsView(ctx) {
 
   function draw() {
     const ai = community.serverAI;
-    const goal = ctx.data.kv("study.dailyGoal", DEFAULT_DAILY_GOAL);
+    const profile = readProfile(ctx.data);
+    const goal = profile.dailyGoal;
+    const stageLbl = CANDIDATE_STAGES[profile.stage]?.label ?? "Recapitulare";
+    const profileDetail = profile.coveredChapters.length ? `${stageLbl} · ${profile.coveredChapters.length} cap.` : stageLbl;
     const tierLabel = community.entitlement?.tier && community.entitlement.tier !== "free" ? `Pro (${community.entitlement.tier})` : "Free";
     redraw(body,
+      group("Profil de candidat", [
+        cell({ href: "#/profil", iconName: "user", title: "Etapă & capitole parcurse", detail: profileDetail }),
+        stepperCell(`Obiectiv zilnic: ${goal} grile / zi`, goal, 10, 300, 10, async (v) => {
+          await ctx.data.setKV("study.dailyGoal", v);
+          draw();
+        }),
+      ], "Personalizează ecranul Acasă și pre-filtrează testele pe capitolele tale."),
       group("Cont, Sync & Abonament", [
         cell({ href: "#/cont", iconName: "people", title: "Cont & Cloud Sync", detail: community.user ? `${community.user.name} · ${tierLabel}` : "neconectat" }),
         cell({ href: "#/abonament", iconName: "sparkles", title: "Abonament genMed Pro", detail: tierLabel === "Free" ? "Season Pass" : "Activ", role: tierLabel === "Free" ? "accent" : null }),
       ]),
-      group("Obiectiv de studiu", [
-        stepperCell(`Țintă zilnică: ${goal} grile / zi`, goal, 10, 300, 10, async (v) => {
-          await ctx.data.setKV("study.dailyGoal", v);
-          draw();
-        }),
-      ], "Progresul zilnic apare pe pagina Acasă împreună cu numărătoarea inversă până la examen."),
       group("Avertisment și surse", [
         cell({ href: "#/avertisment", iconName: "crossCase", title: "Avertisment medical" }),
         cell({ href: "#/surse", iconName: "books", title: "Referințe și surse" }),

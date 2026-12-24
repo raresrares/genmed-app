@@ -164,4 +164,37 @@ struct ChapterBreakdownAndFilterTests {
             #expect(first.category == cat && second.category == cat && second.id != first.id)
         }
     }
+
+    @Test func candidateHomePlanTailorsAllThreeStages() {
+        let p1 = CandidateHomePlan.build(profile: .init(stage: .primaTrecere, dailyGoal: 30, coveredChapters: [], completed: true))
+        #expect(p1.primaryCTA.route == .setup(.pages, chapter: nil))
+        #expect(p1.tiles.count == 4 && p1.tiles[0].id == "pages")
+
+        let p2 = CandidateHomePlan.build(profile: .init(stage: .recapitulare, dailyGoal: 50, coveredChapters: ["c7"], completed: true))
+        #expect(p2.primaryCTA.route == .setup(.practice, chapter: nil))
+        #expect(p2.primaryCTA.label.contains("1 capitol"))
+
+        let p3 = CandidateHomePlan.build(profile: .init(stage: .sprintFinal, dailyGoal: 100, coveredChapters: [], completed: true))
+        #expect(p3.primaryCTA.route == .setup(.exam, chapter: nil))
+
+        let p3Due = CandidateHomePlan.build(profile: .init(stage: .sprintFinal), wrongDue: 12)
+        #expect(p3Due.primaryCTA.route == .setup(.wrong, chapter: nil))
+    }
+
+    @MainActor
+    @Test func candidateProfileStorePersistsStageGoalAndCoveredChapters() {
+        let suite = "ro.genmed.profile.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = CandidateProfileStore(defaults: defaults)
+        #expect(!store.completed && store.stage == .recapitulare)
+
+        store.save(stage: .primaTrecere, dailyGoal: 30, coveredChapters: ["c0", "c13"])
+        #expect(store.completed && store.stage == .primaTrecere && store.dailyGoal == 30 && store.coveredChapters == ["c0", "c13"])
+
+        let reloaded = CandidateProfileStore(defaults: defaults)
+        #expect(reloaded.completed && reloaded.stage == .primaTrecere && reloaded.dailyGoal == 30 && reloaded.coveredChapters == ["c0", "c13"])
+    }
 }

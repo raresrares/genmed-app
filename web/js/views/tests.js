@@ -3,6 +3,7 @@ import { h, clear, featureTile, surface, pill, group, cell, toggleCell, numberCe
 import { icon } from "../icons.js";
 import { buildTest, dueQueue, wrongStates, isMastered, examTimeLimit, duration, shortDate, count, TestBuildError } from "../domain.js";
 import { uuid } from "../db.js";
+import { readProfile } from "./profile.js";
 
 export const MODES = {
   exam: { title: "Simulare examen", icon: "timer" },
@@ -163,9 +164,13 @@ const setupState = new Map(); // keeps the form across re-renders of the same ro
 export function setupView(ctx, mode, query) {
   if (!MODES[mode]) throw new Error("Tip de test necunoscut.");
   const preset = query.get("ch");
-  const key = `${mode}|${preset ?? ""}`;
+  const profile = readProfile(ctx.data);
+  const key = `${mode}|${preset ?? ""}|${profile.coveredChapters.join(",")}`;
   if (!setupState.has(key)) {
     const c = defaultConfig(mode, preset);
+    if (!preset && mode !== "pages" && profile.coveredChapters.length) {
+      c.chapterIDs = profile.coveredChapters.filter((id) => ctx.content.chapterInfo(id));
+    }
     if (mode === "pages" && preset) { const ch = ctx.content.chapterInfo(preset); if (ch) { c.pageFrom = ch.pageFrom; c.pageTo = Math.min(ch.pageTo, ch.pageFrom + 9); } }
     setupState.set(key, { c, includeNotDue: false, error: null });
   }
@@ -188,6 +193,10 @@ export function setupView(ctx, mode, query) {
       title: c.chapterIDs.length === 0 ? "Toate capitolele" : c.chapterIDs.length === 1 ? "1 capitol ales" : `${c.chapterIDs.length} capitole alese`,
       detail: h("span", { style: { color: "var(--accent)" }, text: "Alege" }) }),
     c.chapterIDs.length ? h("div", { class: "cell footnote", text: content.chapters.filter((x) => c.chapterIDs.includes(x.id)).map((x) => x.title).join(", ") }) : null,
+    !preset && profile.coveredChapters.length && c.chapterIDs.length ? h("div", { class: "cell row", style: { gap: "8px" } },
+      pill("Din capitolele parcurse", { tint: "var(--accent)" }),
+      h("span", { class: "spacer" }),
+      h("button", { type: "button", class: "linkbtn", style: { fontSize: "13px" }, text: "Folosește toate", on: { click: () => set({ chapterIDs: [] }) } })) : null,
   ]);
 
   const wrongGroup = mode === "wrong" ? group(null, [toggleCell("Arată și grilele programate pentru zilele următoare", st.includeNotDue, (v) => { st.includeNotDue = v; ctx.refresh(); })]) : null;

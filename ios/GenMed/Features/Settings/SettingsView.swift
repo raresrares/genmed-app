@@ -6,12 +6,34 @@ struct SettingsView: View {
     @Environment(ContentStore.self) private var content
     @Environment(CommunityService.self) private var community
     @Environment(StoreKitManager.self) private var storeKit
-    @AppStorage(DailyGoal.storageKey) private var dailyGoal = DailyGoal.defaultTarget
+    @Environment(CandidateProfileStore.self) private var profile
 
     private var proActive: Bool { storeKit.isPro || community.isProOnServer }
+    private var profileDetail: String {
+        profile.coveredChapters.isEmpty ? profile.stage.label : "\(profile.stage.label) · \(profile.coveredChapters.count) cap."
+    }
 
     var body: some View {
         List {
+            Section {
+                NavigationLink { CandidateProfileView(onboarding: false) } label: {
+                    LabeledContent {
+                        Text(profileDetail)
+                    } label: {
+                        Label("Etapă & capitole parcurse", systemImage: "person.text.rectangle")
+                    }
+                }
+                .accessibilityIdentifier("settings.profileLink")
+
+                Stepper("Obiectiv zilnic: \(profile.dailyGoal) grile", value: Binding(
+                    get: { profile.dailyGoal },
+                    set: { profile.setDailyGoal($0) }
+                ), in: 10...300, step: 10)
+            } header: {
+                Text("Profil de candidat")
+            } footer: {
+                Text("Personalizează ecranul Acasă și pre-filtrează testele pe capitolele tale.")
+            }
             Section("Cont, Sync & Abonament") {
                 NavigationLink { CommunityAccountView() } label: {
                     LabeledContent {
@@ -31,13 +53,6 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.upgradeLink")
-            }
-            Section {
-                Stepper("Țintă zilnică: \(dailyGoal) grile", value: $dailyGoal, in: 10...300, step: 10)
-            } header: {
-                Text("Obiectiv de studiu")
-            } footer: {
-                Text("Progresul zilnic apare pe ecranul Acasă alături de numărătoarea inversă până la Rezidențiat.")
             }
             Section("Avertisment și surse") {
                 NavigationLink { DisclaimerView(mode: .reference) } label: {

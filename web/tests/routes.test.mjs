@@ -41,6 +41,9 @@ test("matchRoute resolves root, parameterized, encoded, and query-string URLs", 
   const upg = matchRoute("/abonament?checkout=success");
   assert.equal(upg.route.tab, "setari");
   assert.equal(upg.query.get("checkout"), "success");
+
+  const prof = matchRoute("/profil");
+  assert.equal(prof.route.tab, "setari");
 });
 
 test("removed copyright-infringing /reader route does NOT exist", () => {

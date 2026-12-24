@@ -6,6 +6,7 @@ struct GenMedApp: App {
     @State private var content = ContentStore()
     @State private var community = CommunityService()
     @State private var storeKit = StoreKitManager()
+    @State private var profile = CandidateProfileStore()
     private let container: Result<ModelContainer, Error>
 
     init() {
@@ -26,6 +27,7 @@ struct GenMedApp: App {
                     .environment(content)
                     .environment(community)
                     .environment(storeKit)
+                    .environment(profile)
                     .modelContainer(container)
                     .tint(Theme.accent)
             case .failure(let error):

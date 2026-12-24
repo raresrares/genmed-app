@@ -288,3 +288,40 @@ test("Rezidențiat loading tips cover 3 categories and setupView provides direct
   assert.ok(setup.el.textContent.includes("Pe loc (Antrenament)"));
   assert.ok(setup.el.textContent.includes("La final (Examen)"));
 });
+
+test("Candidate Profile 3-step onboarding tailors Home CTA/tiles and pre-filters Test Setup chapters", async () => {
+  const { candidateHomePlan } = await import("../js/domain.js");
+  const { profileOnboardingScreen, readProfile, saveProfile } = await import("../js/views/profile.js");
+  const { setupView } = await import("../js/views/tests.js");
+
+  // Stage tailoring rules
+  assert.equal(candidateHomePlan({ stage: "prima_trecere" }).primaryCTA.href, "#/setup/pages");
+  assert.equal(candidateHomePlan({ stage: "recapitulare" }).primaryCTA.href, "#/setup/practice");
+  assert.equal(candidateHomePlan({ stage: "sprint_final" }).primaryCTA.href, "#/setup/exam");
+  assert.equal(candidateHomePlan({ stage: "sprint_final" }, { wrongDue: 12 }).primaryCTA.href, "#/setup/wrong");
+
+  // Interactive 3-step wizard saves stage, dailyGoal, and coveredChapters
+  const ctx = await makeTestContext();
+  let completed = false;
+  const screen = profileOnboardingScreen(ctx, () => { completed = true; });
+  screen.byTestId("stage-sprint_final").click();
+  screen.byTestId("profile-next").click();
+  assert.equal(screen.byTestId("profile-goal").value, "100");
+  screen.byTestId("profile-next").click();
+  screen.byTestId("profile-save").click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(completed, true);
+  assert.equal(readProfile(ctx.data).stage, "sprint_final");
+  assert.equal(readProfile(ctx.data).dailyGoal, 100);
+
+  // Home reflects Sprint final CTA & stage pill
+  const home = homeView(ctx);
+  assert.ok(home.el.byTestId("home-stage-pill").textContent.includes("Sprint final"));
+  assert.ok(home.el.byTestId("home-primary-cta").textContent.includes("simulare 950p"));
+
+  // Covered chapters automatically pre-filter Test Setup
+  await saveProfile(ctx.data, { stage: "recapitulare", dailyGoal: 50, coveredChapters: ["c7"] });
+  const setup = setupView(ctx, "practice", new URLSearchParams());
+  assert.ok(setup.el.textContent.includes("Din capitolele parcurse"));
+  assert.ok(setup.el.textContent.includes("1 capitol ales"));
+});
