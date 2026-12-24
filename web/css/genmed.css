@@ -55,7 +55,7 @@ a { color: var(--accent); text-decoration: none; }
 .iconbtn.warn { color: var(--terracotta); }
 main { flex: 1; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 main.notabs { padding-bottom: 0; }
-.column { max-width: var(--column); margin: 0 auto; padding: 0 16px 24px; }
+.column { width: 100%; max-width: var(--column); margin: 0 auto; padding: 0 16px 24px; }
 .column.narrow { max-width: var(--reading); } /* not "reading": that class sets the serif font */
 .largetitle { font: 700 34px/1.15 var(--rounded); margin: 8px 0 14px; letter-spacing: -.5px; }
 .stack { display: flex; flex-direction: column; gap: 12px; }

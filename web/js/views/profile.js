@@ -74,6 +74,7 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
           [3, `3. ${covered.size ? `${covered.size} capitole` : "Toate capitolele"}`],
         ].map(([n, lbl]) => h("button", {
           type: "button",
+          "data-step-chip": String(n),
           class: `chip-btn${step === n ? " active" : ""}`,
           text: lbl,
           on: { click: () => { step = n; draw(); } },
@@ -125,6 +126,10 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
           button("Continuă", () => { step = 3; draw(); }, { testid: "profile-next" })),
       );
     } else {
+      const statusText = () => (covered.size
+        ? `${count(covered.size, "capitol bifat", "capitole bifate")} — testele noi vor porni pre-filtrate pe ele.`
+        : "Opțional: bifează capitolele pe care le-ai citit deja. Dacă nu bifezi nimic, intră toate cele 39 de capitole.");
+      const statusEl = h("p", { class: "footnote", style: { margin: 0, minHeight: "2.6em" }, text: statusText() });
       const searchInput = h("input", {
         type: "search",
         placeholder: "Filtrează capitolele…",
@@ -132,6 +137,13 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
         on: { input: (e) => { search = e.target.value; drawChapters(); } },
       });
       const listWrap = h("div", { class: "stack" });
+
+      function updateSelection() {
+        statusEl.textContent = statusText();
+        const step3Chip = wrap.querySelector('[data-step-chip="3"]');
+        if (step3Chip) step3Chip.textContent = `3. ${covered.size ? `${covered.size} capitole` : "Toate capitolele"}`;
+        drawChapters();
+      }
 
       function drawChapters() {
         clear(listWrap);
@@ -146,12 +158,12 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
                 h("button", {
                   type: "button", class: "linkbtn", style: { fontSize: "13px", fontWeight: "600" },
                   text: allSelected ? "Niciunul" : "Toate",
-                  on: { click: () => { chs.forEach((c) => (allSelected ? covered.delete(c.id) : covered.add(c.id))); draw(); } },
+                  on: { click: () => { chs.forEach((c) => (allSelected ? covered.delete(c.id) : covered.add(c.id))); updateSelection(); } },
                 })),
               h("div", { class: "group" }, chs.map((c) =>
                 h("button", {
                   type: "button", class: "cell", "aria-pressed": String(covered.has(c.id)),
-                  on: { click: () => { haptic(); covered.has(c.id) ? covered.delete(c.id) : covered.add(c.id); draw(); } },
+                  on: { click: () => { haptic(); covered.has(c.id) ? covered.delete(c.id) : covered.add(c.id); updateSelection(); } },
                 },
                   h("div", { class: "grow" },
                     h("div", { text: c.title }),
@@ -163,9 +175,7 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
 
       drawChapters();
       wrap.append(
-        h("p", { class: "footnote", style: { margin: 0 }, text: covered.size
-          ? `${count(covered.size, "capitol bifat", "capitole bifate")} — testele noi vor porni pre-filtrate pe ele.`
-          : "Opțional: bifează capitolele pe care le-ai citit deja. Dacă nu bifezi nimic, intră toate cele 39 de capitole." }),
+        statusEl,
         searchInput,
         h("div", { class: "row", style: { gap: "10px" } },
           button("Înapoi", () => { step = 2; draw(); }, { kind: "secondary" }),
