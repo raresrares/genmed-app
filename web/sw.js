@@ -1,11 +1,11 @@
 // genMed PWA Service Worker: caches app shell + versioned Content v2 JSON for offline study.
-const SHELL_CACHE = "genmed-shell-v2";
+const SHELL_CACHE = "genmed-shell-v3";
 const CONTENT_CACHE = "genmed-content-v2";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((c) => c.addAll(["./", "index.html", "css/genmed.css", "js/app.js", "manifest.webmanifest"]).catch(() => {}))
+    caches.open(SHELL_CACHE).then((c) => c.addAll(["./", "index.html", "css/genmed.css", "js/app.js", "js/tips.js", "manifest.webmanifest"]).catch(() => {}))
   );
 });
 

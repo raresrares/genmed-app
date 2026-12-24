@@ -3,7 +3,7 @@ import { ContentStore, bankRecord, userRecord, communityRecord } from "./content
 import { Data } from "./db.js";
 import { Community } from "./community.js";
 import { startDiagnostics, log } from "./diagnostics.js";
-import { h, clear, spinner, emptyState, button, overlayOpen, closeOverlays, focusIndex, focusAt } from "./ui.js";
+import { h, clear, loadingTip, emptyState, button, overlayOpen, closeOverlays, focusIndex, focusAt } from "./ui.js";
 import { icon } from "./icons.js";
 import { disclaimerScreen, DISCLAIMER_VERSION } from "./views/legal.js";
 import { routes, matchRoute } from "./views/routes.js";
@@ -83,7 +83,7 @@ async function render(keepScroll) {
   const scroll = keepScroll ? window.scrollY : 0;
   const focus = keepScroll ? focusIndex(app) : -1;
   if (!m) { ctx.replace("/"); return; }
-  clear(main).appendChild(spinner());
+  clear(main).appendChild(h("div", { class: "column narrow" }, loadingTip("Se încarcă…")));
   let view;
   try {
     view = await m.route.view(ctx, ...m.params, m.query);
@@ -195,7 +195,7 @@ async function start() {
       }));
     });
   }
-  clear(app).appendChild(h("div", { class: "column" }, spinner(), h("p", { class: "footnote", style: { textAlign: "center" }, text: "Se încarcă grilele și capitolele…" })));
+  clear(app).appendChild(h("div", { class: "column narrow" }, loadingTip("Se încarcă grilele și capitolele…")));
   try {
     await ctx.content.load();
   } catch (e) {

@@ -1,8 +1,15 @@
 import SwiftData
 import SwiftUI
 
-/// Dashboard: streak, quick resume, quick starts and the three manuals as specialties.
+/// Simplified 3-tab Dashboard (Azi · Manuale · Progres) with single clear primary CTA and Rezidențiat tips.
 struct HomeView: View {
+    enum Tab: String, CaseIterable, Identifiable {
+        case azi = "Azi"
+        case manuale = "Manuale"
+        case progres = "Progres"
+        var id: String { rawValue }
+    }
+
     @Environment(ContentStore.self) private var content
     @Environment(CommunityService.self) private var community
     @Environment(StoreKitManager.self) private var storeKit
@@ -10,13 +17,13 @@ struct HomeView: View {
     @Query(filter: #Predicate<TestSession> { $0.finishedAt == nil }, sort: \TestSession.createdAt, order: .reverse)
     private var unfinished: [TestSession]
     @AppStorage(DailyGoal.storageKey) private var dailyGoalTarget = DailyGoal.defaultTarget
+    @State private var selectedTab: Tab = .azi
     @State private var stats = ProgressStats()
     @State private var dna = MistakeDNA.Summary(totalWrong: 0, cmOverSelect: 0, cmUnderSelect: 0, negationTraps: 0, numericTraps: 0, topWeakChapters: [])
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var quickColumns: [GridItem] {
-        sizeClass == .regular ? Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
-                              : [GridItem(.adaptive(minimum: 160), spacing: 10)]
+        [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
     }
 
     private var statColumns: [GridItem] {
@@ -25,14 +32,27 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 16) {
                 header
                 examCountdownCard
-                if let test = unfinished.first { resumeCard(test) }
-                quickStart
-                if dna.totalWrong >= 3 { mistakeDNACard }
-                specialties
-                overview
+                primaryCTA
+
+                Picker("Secțiuni Acasă", selection: $selectedTab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("home.tabPicker")
+
+                switch selectedTab {
+                case .azi:
+                    dailyActions
+                    StudyTipCard()
+                case .manuale:
+                    specialties
+                case .progres:
+                    overview
+                    mistakeDNASection
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -50,6 +70,36 @@ struct HomeView: View {
         let samples = allAnswers.map { MistakeDNA.AnswerSample(qid: $0.qid, selected: $0.selected, exact: $0.exact) }
         let recs = QuestionResolver(content: content, context: context).records(Array(Set(allAnswers.map(\.qid))))
         dna = MistakeDNA.analyze(answers: samples, records: recs, topLimit: 3)
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(greeting).font(.rounded(.title2, weight: .bold)).foregroundStyle(Theme.textPrimary)
+                Text(stats.answeredToday > 0 ? "Azi: " + DateFormatting.count(stats.answeredToday, "grilă rezolvată", "grile rezolvate") : "Gata de o sesiune scurtă?")
+                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
+            }
+            Spacer()
+            VStack(spacing: 2) {
+                Image(systemName: "flame.fill").font(.title3).foregroundStyle(Theme.terracotta)
+                Text("\(stats.streak)").font(.rounded(.headline, weight: .bold)).foregroundStyle(Theme.textPrimary)
+                Text(stats.streak == 1 ? "zi" : "zile").font(.caption2).foregroundStyle(Theme.textSecondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Theme.terracotta.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Serie de studiu: \(stats.streak) zile consecutive")
+        }
+        .padding(.top, 4)
+    }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: .now) {
+        case 5..<12: "Bună dimineața"
+        case 12..<18: "Bună ziua"
+        default: "Bună seara"
+        }
     }
 
     private var examCountdownCard: some View {
@@ -80,54 +130,22 @@ struct HomeView: View {
         .accessibilityIdentifier("home.countdownCard")
     }
 
-    private var mistakeDNACard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("ADN-ul greșelilor tale").font(.rounded(.headline))
-            FlowLayout(spacing: 6, lineSpacing: 6) {
-                if dna.cmOverSelect > 0 { Pill(text: "Over-selection CM: \(dna.cmOverSelect)", tint: Theme.terracotta) }
-                if dna.cmUnderSelect > 0 { Pill(text: "Under-selection CM: \(dna.cmUnderSelect)", tint: Theme.terracotta) }
-                if dna.negationTraps > 0 { Pill(text: "Capcane negație: \(dna.negationTraps)", tint: Theme.danger) }
-                if dna.numericTraps > 0 { Pill(text: "Praguri/cifre: \(dna.numericTraps)", tint: Theme.accent) }
+    @ViewBuilder
+    private var primaryCTA: some View {
+        if let test = unfinished.first {
+            resumeCard(test)
+        } else if stats.wrongDue > 0 {
+            NavigationLink(value: Route.setup(.wrong, chapter: nil)) {
+                Text("Reia \(DateFormatting.count(stats.wrongDue, "grilă greșită", "grile greșite")) azi")
+                    .frame(maxWidth: .infinity)
             }
-            if !dna.topWeakChapters.isEmpty {
-                let topText = dna.topWeakChapters
-                    .map { "\(content.chapterInfo($0.chapterID)?.title ?? $0.chapterID) (\($0.misses) greșite)" }
-                    .joined(separator: " · ")
-                Text("Top ROI de recapitulat: \(topText)")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textSecondary)
+            .buttonStyle(.primary)
+        } else {
+            NavigationLink(value: Route.setup(.practice, chapter: nil)) {
+                Text("Începe un antrenament rapid")
+                    .frame(maxWidth: .infinity)
             }
-        }
-        .surface()
-        .accessibilityIdentifier("home.mistakeDNA")
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(greeting).font(.rounded(.title2, weight: .bold)).foregroundStyle(Theme.textPrimary)
-                Text(stats.answeredToday > 0 ? "Azi: " + DateFormatting.count(stats.answeredToday, "grilă rezolvată", "grile rezolvate") : "Nicio grilă rezolvată azi încă")
-                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
-            VStack(spacing: 2) {
-                Image(systemName: "flame.fill").font(.title2).foregroundStyle(Theme.terracotta)
-                Text("\(stats.streak)").font(.rounded(.title3, weight: .bold)).foregroundStyle(Theme.textPrimary)
-                Text(stats.streak == 1 ? "zi" : "zile").font(.caption2).foregroundStyle(Theme.textSecondary)
-            }
-            .padding(10)
-            .background(Theme.terracotta.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Serie de studiu: \(stats.streak) zile consecutive")
-        }
-        .padding(.top, 4)
-    }
-
-    private var greeting: String {
-        switch Calendar.current.component(.hour, from: .now) {
-        case 5..<12: "Bună dimineața"
-        case 12..<18: "Bună ziua"
-        default: "Bună seara"
+            .buttonStyle(.primary)
         }
     }
 
@@ -137,7 +155,7 @@ struct HomeView: View {
                 Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Continuă: \(test.title)").font(.rounded(.headline)).foregroundStyle(Theme.textPrimary)
-                    Text("\(test.answers.count) din \(test.items.count) răspunsuri · \(DateFormatting.relative(test.createdAt))")
+                    Text("\(test.answers.count) din \(test.items.count) · \(DateFormatting.relative(test.createdAt))")
                         .font(.subheadline).foregroundStyle(Theme.textSecondary)
                     MeterBar(fraction: Double(test.answers.count) / Double(max(test.items.count, 1)))
                         .padding(.top, 4)
@@ -148,21 +166,12 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
-    private var quickStart: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "Începe")
-            LazyVGrid(columns: quickColumns, spacing: 10) {
-                quick("Simulare 950p", "50 CS + 150 CM, 4 ore", "timer", .setup(.exam, chapter: nil))
-                quick("Grile de reluat", stats.wrongDue > 0 ? "\(stats.wrongDue) de reluat azi" : "Nimic de reluat azi",
-                      "arrow.counterclockwise", .setup(.wrong, chapter: nil), badge: stats.wrongDue > 0)
-                quick("Antrenament", "Corectură + UAsk AI", "bolt", .setup(.practice, chapter: nil))
-                quick("Cu cartea", "Grile strict pe pagini reale", "book.pages", .setup(.pages, chapter: nil))
-                quick("Cifre & Tabele", "Praguri, doze și scoruri", "bolt.fill", .cutoffs(chapter: nil))
-                quick("UAsk AI", "Citări pe pagină din manuale", "sparkles", .assistant(chapter: nil))
-                quick("Active recall", "Scrie din memorie", "brain.head.profile", .recall(chapter: nil))
-                quick("Flashcarduri", stats.cardsDue > 0 ? DateFormatting.count(stats.cardsDue, "card", "carduri") + " de repetat" : "Niciun card scadent",
-                      "rectangle.on.rectangle.angled", .study(deck: nil), badge: stats.cardsDue > 0)
-            }
+    private var dailyActions: some View {
+        LazyVGrid(columns: quickColumns, spacing: 10) {
+            quick("Antrenament", "Exersezi pe loc cu explicații", "bolt", .setup(.practice, chapter: nil))
+            quick("Simulare", "Test cronometrat oficial", "timer", .setup(.exam, chapter: nil))
+            quick("Cu cartea", "Grile strict pe paginile citite", "book.pages", .setup(.pages, chapter: nil))
+            quick("UAsk AI", "Întreabă sau caută rapid", "sparkles", .assistant(chapter: nil))
         }
     }
 
@@ -177,7 +186,7 @@ struct HomeView: View {
                 Text(title).font(.rounded(.headline)).foregroundStyle(Theme.textPrimary)
                 Text(subtitle).font(.footnote).foregroundStyle(Theme.textSecondary).lineLimit(2, reservesSpace: true)
             }
-            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .surface(padding: 12)
             .accessibilityElement(children: .combine)
         }
@@ -186,7 +195,6 @@ struct HomeView: View {
 
     private var specialties: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "Specialități")
             ForEach(content.books) { book in
                 let chapters = content.chapters(inBook: book.id)
                 let total = chapters.reduce(0) { $0 + $1.questionCount }
@@ -213,17 +221,44 @@ struct HomeView: View {
     }
 
     private var overview: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "Progres")
-            LazyVGrid(columns: statColumns, spacing: 10) {
-                StatTile(value: "\(stats.distinctQuestions)", label: "grile rezolvate din \(content.questions.count.formatted(.number.locale(DateFormatting.locale))) (\(percent(stats.distinctQuestions, content.questions.count)))",
-                         systemImage: "checkmark.circle")
-                StatTile(value: percent(stats.exactAnswers, stats.totalAnswers), label: "răspunsuri complet corecte",
-                         systemImage: "target")
-                StatTile(value: "\(stats.wrongTracked)", label: "grile greșite în repetare", systemImage: "arrow.counterclockwise",
-                         tint: Theme.terracotta)
-                StatTile(value: "\(stats.cardsDue)", label: "flashcarduri de repetat azi", systemImage: "rectangle.on.rectangle")
+        LazyVGrid(columns: statColumns, spacing: 10) {
+            StatTile(value: "\(stats.distinctQuestions)", label: "rezolvate din \(content.questions.count.formatted(.number.locale(DateFormatting.locale))) (\(percent(stats.distinctQuestions, content.questions.count)))",
+                     systemImage: "checkmark.circle")
+            StatTile(value: percent(stats.exactAnswers, stats.totalAnswers), label: "complet corecte",
+                     systemImage: "target")
+            StatTile(value: "\(stats.wrongTracked)", label: "greșite de reluat", systemImage: "arrow.counterclockwise",
+                     tint: Theme.terracotta)
+            StatTile(value: "\(stats.cardsDue)", label: "flashcarduri azi", systemImage: "rectangle.on.rectangle")
+        }
+    }
+
+    @ViewBuilder
+    private var mistakeDNASection: some View {
+        if dna.totalWrong >= 3 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("ADN-ul greșelilor tale").font(.rounded(.headline))
+                FlowLayout(spacing: 6, lineSpacing: 6) {
+                    if dna.cmOverSelect > 0 { Pill(text: "Prea multe variante CM: \(dna.cmOverSelect)", tint: Theme.terracotta) }
+                    if dna.cmUnderSelect > 0 { Pill(text: "Prea puține variante CM: \(dna.cmUnderSelect)", tint: Theme.terracotta) }
+                    if dna.negationTraps > 0 { Pill(text: "Capcane negație: \(dna.negationTraps)", tint: Theme.danger) }
+                    if dna.numericTraps > 0 { Pill(text: "Praguri/cifre: \(dna.numericTraps)", tint: Theme.accent) }
+                }
+                if !dna.topWeakChapters.isEmpty {
+                    let topText = dna.topWeakChapters
+                        .map { "\(content.chapterInfo($0.chapterID)?.title ?? $0.chapterID) (\($0.misses) greșite)" }
+                        .joined(separator: " · ")
+                    Text("Merită recapitulate: \(topText)")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
+            .surface()
+            .accessibilityIdentifier("home.mistakeDNA")
+        } else {
+            Text("ADN-ul greșelilor apare automat după ce rezolvi câteva grile și identificăm tiparele unde pierzi puncte.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .surface()
         }
     }
 
@@ -262,7 +297,7 @@ struct ChapterRow: View {
             HStack(spacing: 8) {
                 Text("\(chapter.questionCount) grile").font(.footnote).foregroundStyle(Theme.textSecondary)
                 if let progress, progress.seen > 0 {
-                    Text("· \(progress.seen) rezolvate, \(Int((progress.fractionRight * 100).rounded()))% corecte")
+                    Text("· \(progress.seen) făcute, \(Int((progress.fractionRight * 100).rounded()))% corecte")
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
                 if chapter.hasSummary { Image(systemName: "sparkles").font(.caption).foregroundStyle(Theme.textSecondary)

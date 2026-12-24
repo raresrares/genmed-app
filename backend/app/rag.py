@@ -39,7 +39,7 @@ def words(s: str) -> list[str]:
 
 
 def search_tokens(s: str) -> list[str]:
-    return [w[:7] for w in words(s) if len(w) > 2 and w not in STOP_F]
+    return [w[:7] for w in words(s) if len(w) >= 2 and w not in STOP_F]
 
 
 class BM25Index:

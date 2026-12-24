@@ -24,8 +24,7 @@ struct RootView: View {
             } else {
                 switch content.state {
                 case .loading:
-                    ProgressView("Se încarcă grilele și capitolele…")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    LoadingTipView(message: "Se încarcă grilele și capitolele…")
                         .background(Theme.background.ignoresSafeArea())
                 case .failed(let message):
                     ContentUnavailableView {

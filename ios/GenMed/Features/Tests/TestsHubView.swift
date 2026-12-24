@@ -2,41 +2,60 @@ import SwiftData
 import SwiftUI
 
 struct TestsHubView: View {
+    enum Tab: String, CaseIterable, Identifiable {
+        case nou = "Test nou"
+        case istoric = "Istoric"
+        case proprii = "Proprii"
+        var id: String { rawValue }
+    }
+
     @Environment(ContentStore.self) private var content
     @Environment(\.modelContext) private var context
     @Environment(CommunityService.self) private var community
     @Query(sort: \TestSession.createdAt, order: .reverse) private var tests: [TestSession]
+    @State private var selectedTab: Tab = .nou
     @State private var wrongDue = 0
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(text: "Teste noi")
-                link(.setup(.exam, chapter: nil), "Simulare de examen",
-                     "200 de grile din capitolele parcurse, cronometru de 4 ore, punctaj ca la examen.", "timer")
-                link(.setup(.practice, chapter: nil), "Antrenament cu corectură imediată",
-                     "Vezi răspunsul corect, explicația și citatul din manual după fiecare grilă.", "bolt")
-                link(.setup(.wrong, chapter: nil), "Repetă grilele greșite",
-                     "Grilele greșite revin după 1, 3 și 7 zile, până le răspunzi corect de 3 ori la rând.",
-                     "arrow.counterclockwise", badge: wrongDue > 0 ? "\(wrongDue) azi" : nil)
-                link(.setup(.pages, chapter: nil), "Test pe interval de pagini",
-                     "Grile strict din paginile citite.", "book.pages")
-
-                SectionTitle(text: "Grilele tale").padding(.top, 10)
-                link(.myQuestions, "Grilele mele", "Scrie grile proprii, private sau partajate cu comunitatea.", "square.and.pencil")
-                if community.enabled {
-                    link(.community, "Comunitate", "Grilele partajate de alți studenți.", "person.2")
+            VStack(alignment: .leading, spacing: 14) {
+                Picker("Secțiuni Grile", selection: $selectedTab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
                 }
+                .pickerStyle(.segmented)
 
-                SectionTitle(text: "Istoric", trailing: tests.isEmpty ? nil : tests.count == 1 ? "1 test" : "\(tests.count) teste").padding(.top, 10)
-                if tests.isEmpty {
-                    Text("Testele pe care le începi apar aici.").font(.subheadline).foregroundStyle(Theme.textSecondary)
-                } else {
-                    ForEach(tests.prefix(3)) { TestHistoryRow(test: $0) }
-                    NavigationLink(value: Route.history) {
-                        Text("Tot istoricul").font(.rounded(.subheadline)).frame(maxWidth: .infinity)
+                switch selectedTab {
+                case .nou:
+                    link(.setup(.practice, chapter: nil), "Antrenament",
+                         "Vezi răspunsul și explicația după fiecare grilă.", "bolt")
+                    link(.setup(.exam, chapter: nil), "Simulare examen",
+                         "200 grile, 4 ore, punctaj ca la Rezidențiat.", "timer")
+                    link(.setup(.wrong, chapter: nil), "Repetă greșelile",
+                         "Reiei grilele greșite la 1, 3 și 7 zile.",
+                         "arrow.counterclockwise", badge: wrongDue > 0 ? "\(wrongDue) azi" : nil)
+                    link(.setup(.pages, chapter: nil), "Test pe pagini",
+                         "Grile strict din paginile citite azi.", "book.pages")
+
+                case .istoric:
+                    if tests.isEmpty {
+                        ContentUnavailableView("Niciun test încă", systemImage: "list.bullet.clipboard",
+                                               description: Text("Începe un antrenament sau o simulare din „Test nou”."))
+                            .padding(.top, 24)
+                    } else {
+                        ForEach(tests.prefix(8)) { TestHistoryRow(test: $0) }
+                        if tests.count > 8 {
+                            NavigationLink(value: Route.history) {
+                                Text("Vezi toate cele \(tests.count) teste").font(.rounded(.subheadline)).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.secondary)
+                        }
                     }
-                    .buttonStyle(.secondary)
+
+                case .proprii:
+                    link(.myQuestions, "Grile create de mine", "Scrie propriile tale grile CS/CM pentru recapitulare.", "square.and.pencil")
+                    if community.enabled {
+                        link(.community, "Grile din comunitate", "Grile partajate de colegi.", "person.2")
+                    }
                 }
             }
             .padding(16)

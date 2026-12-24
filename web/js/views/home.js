@@ -1,7 +1,9 @@
-// Dashboard and per-book chapter lists. Mirrors Features/Home/*.swift.
-import { h, surface, sectionTitle, meter, statTile, pill } from "../ui.js";
+// Dashboard and per-book chapter lists. Simplified 3-tab Home layout (Azi · Manuale · Progres) to eliminate overwhelm.
+import { h, clear, surface, meter, statTile, pill, segmented, tipCard } from "../ui.js";
 import { icon } from "../icons.js";
 import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative, mistakeDNA, examCountdown, dailyGoalProgress, DEFAULT_DAILY_GOAL } from "../domain.js";
+
+let homeTab = "azi"; // "azi" | "manuale" | "progres"
 
 /** Aggregated progress (same rules as ProgressStats.swift). */
 export function progressStats(ctx, now = Date.now()) {
@@ -49,11 +51,11 @@ export function homeView(ctx) {
   const header = h("div", { class: "row", style: { alignItems: "center" } },
     h("div", { style: { flex: "1" } },
       h("div", { class: "headline", style: { fontSize: "22px", fontWeight: "700" }, text: greeting() }),
-      h("div", { class: "footnote", style: { fontSize: "15px" }, text: s.answeredToday > 0 ? `Azi: ${count(s.answeredToday, "grilă rezolvată", "grile rezolvate")}` : "Nicio grilă rezolvată azi încă" })),
+      h("div", { class: "footnote", style: { fontSize: "15px" }, text: s.answeredToday > 0 ? `Azi: ${count(s.answeredToday, "grilă rezolvată", "grile rezolvate")}` : "Gata de o sesiune scurtă?" })),
     h("div", { role: "img", "aria-label": `Serie de studiu: ${s.streak} zile consecutive`,
-      style: { textAlign: "center", padding: "10px", borderRadius: "12px", background: "color-mix(in srgb, var(--terracotta) 10%, transparent)" } },
-      h("div", { style: { color: "var(--terracotta)" } }, icon("flame", 26)),
-      h("div", { style: { font: "700 20px var(--rounded)" }, text: String(s.streak) }),
+      style: { textAlign: "center", padding: "8px 12px", borderRadius: "12px", background: "color-mix(in srgb, var(--terracotta) 10%, transparent)" } },
+      h("div", { style: { color: "var(--terracotta)" } }, icon("flame", 22)),
+      h("div", { style: { font: "700 18px var(--rounded)" }, text: String(s.streak) }),
       h("div", { class: "caption", text: s.streak === 1 ? "zi" : "zile" })));
 
   const examCard = surface({ class: "stack", style: { gap: "8px" }, "data-testid": "home-countdown" },
@@ -62,66 +64,93 @@ export function homeView(ctx) {
       h("span", { class: "spacer" }),
       isFree ? h("a", { href: "#/abonament", class: "pill", style: { color: "var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, transparent)" }, text: "genMed Pro →" }) : pill("genMed Pro ✓", { tint: "var(--success)" })),
     h("div", { class: "row", style: { alignItems: "baseline" } },
-      h("div", { class: "footnote", style: { flex: "1" }, text: goal.reached ? `Obiectiv zilnic atins (${goal.answered}/${goal.target} grile) ✓` : `Obiectiv azi: ${goal.answered} / ${goal.target} grile` }),
-      h("a", { href: "#/setari", class: "caption", text: "Modifică" })),
+      h("div", { class: "footnote", style: { flex: "1" }, text: goal.reached ? `Obiectiv atins (${goal.answered}/${goal.target} grile) ✓` : `Obiectiv azi: ${goal.answered} / ${goal.target} grile` }),
+      h("a", { href: "#/setari", class: "caption", text: "Schimbă" })),
     meter(goal.fraction));
 
-  const resume = unfinished ? h("a", { href: `#/test/${unfinished.id}`, class: "surface row", style: { color: "var(--text)", gap: "12px" } },
-    h("span", { style: { color: "var(--accent)" } }, icon("play", 34)),
-    h("div", { style: { flex: "1" } },
-      h("div", { class: "headline", text: `Continuă: ${unfinished.title}` }),
-      h("div", { class: "footnote", text: `${data.answersOf(unfinished.id).length} din ${unfinished.items.length} răspunsuri · ${relative(unfinished.createdAt)}` }),
-      h("div", { style: { marginTop: "6px" } }, meter(data.answersOf(unfinished.id).length / Math.max(1, unfinished.items.length))))) : null;
+  // Single clear primary action so the student always knows where to start
+  const primaryCTA = unfinished
+    ? h("a", { href: `#/test/${unfinished.id}`, class: "surface row", style: { color: "var(--text)", gap: "12px", borderColor: "var(--accent)" } },
+        h("span", { style: { color: "var(--accent)" } }, icon("play", 32)),
+        h("div", { style: { flex: "1" } },
+          h("div", { class: "headline", text: `Continuă: ${unfinished.title}` }),
+          h("div", { class: "footnote", text: `${data.answersOf(unfinished.id).length} din ${unfinished.items.length} · ${relative(unfinished.createdAt)}` }),
+          h("div", { style: { marginTop: "6px" } }, meter(data.answersOf(unfinished.id).length / Math.max(1, unfinished.items.length)))))
+    : s.wrongDue > 0
+      ? h("a", { href: "#/setup/wrong", class: "btn primary", text: `Reia ${count(s.wrongDue, "grilă greșită", "grile greșite")} azi` })
+      : h("a", { href: "#/setup/practice", class: "btn primary", text: "Începe un antrenament rapid" });
 
   const quick = (href, title, subtitle, iconName, badge = false) => h("a", { href, class: "surface tight" },
     h("div", { class: "quick-tile" },
       h("div", { class: "row" }, h("span", { style: { color: "var(--accent)" } }, icon(iconName, 22)), h("span", { class: "spacer" }), badge ? h("span", { class: "dot", "aria-hidden": "true" }) : null),
       h("h3", { text: title }), h("p", { text: subtitle })));
 
-  const quickGrid = h("div", { class: "grid quick" },
-    quick("#/setup/exam", "Simulare 950p", "50 CS + 150 CM, 4 ore", "timer"),
-    quick("#/setup/wrong", "Grile de reluat", s.wrongDue > 0 ? `${s.wrongDue} de reluat azi` : "Nimic de reluat azi", "redo", s.wrongDue > 0),
-    quick("#/setup/practice", "Antrenament", "Corectură + UAsk AI", "bolt"),
-    quick("#/setup/pages", "Cu cartea", "Grile strict pe pagini reale", "pages"),
-    quick("#/cifre", "Cifre & Tabele", "Praguri, doze și scoruri", "bolt"),
-    quick("#/recall", "Active recall", "Scrie din memorie", "brain"),
-    quick("#/asistent", "UAsk AI", "Citări pe pagină din manuale", "sparkles"),
-    quick("#/repetitie", "Flashcarduri", s.cardsDue > 0 ? `${count(s.cardsDue, "card", "carduri")} de repetat` : "Niciun card scadent", "cards", s.cardsDue > 0));
+  const panel = h("div", { class: "stack" });
+  const tabsWrap = h("div");
 
-  const allAnswers = data.all("answers");
-  const dna = mistakeDNA(allAnswers, ctx.records([...new Set(allAnswers.map((a) => a.qid))]));
-  const dnaCard = dna.wrongTotal >= 3 ? surface({ class: "stack", style: { gap: "8px" } },
-    h("div", { class: "headline", text: "ADN-ul greșelilor tale" }),
-    h("div", { class: "dna-bar" },
-      dna.cmOver ? pill(`Over-selection CM: ${dna.cmOver}`, { tint: "var(--terracotta)" }) : null,
-      dna.cmUnder ? pill(`Under-selection CM: ${dna.cmUnder}`, { tint: "var(--terracotta)" }) : null,
-      dna.negation ? pill(`Capcane negație: ${dna.negation}`, { tint: "var(--danger)" }) : null,
-      dna.numeric ? pill(`Praguri/cifre: ${dna.numeric}`, { tint: "var(--accent)" }) : null),
-    dna.topWeakChapters.length ? h("div", { class: "footnote", text: "Top ROI de recapitulat: " +
-      dna.topWeakChapters.map((w) => `${content.chapterInfo(w.chapterID)?.title ?? w.chapterID} (-${w.lostPoints}p)`).join(" · ") }) : null) : null;
+  function drawPanel() {
+    clear(tabsWrap);
+    tabsWrap.appendChild(
+      segmented(
+        [{ value: "azi", label: "Azi" }, { value: "manuale", label: "Manuale" }, { value: "progres", label: "Progres" }],
+        homeTab,
+        (v) => { homeTab = v; drawPanel(); },
+        "Secțiuni Acasă",
+      ),
+    );
+    clear(panel);
 
-  const specialties = content.books.map((b) => {
-    const chs = content.chaptersInBook(b.id);
-    const total = chs.reduce((t, c) => t + c.questionCount, 0);
-    const seen = chs.reduce((t, c) => t + (s.perChapter.get(c.id)?.seen ?? 0), 0);
-    return h("a", { href: `#/carte/${b.id}`, class: "surface", style: { color: "var(--text)" }, "aria-label": `${b.field}: ${seen} din ${total} grile rezolvate` },
-      h("div", { class: "row" },
-        h("div", { style: { flex: "1" } }, h("div", { class: "headline", text: b.field }),
-          h("div", { class: "footnote", text: `${b.short} · ${chs.length} capitole · ${formatNumber(total)} grile` })),
-        h("span", { style: { color: "var(--accent)", font: "600 15px var(--rounded)" }, text: percent(seen, total) })),
-      h("div", { style: { marginTop: "8px" } }, meter(seen / Math.max(1, total))));
-  });
+    if (homeTab === "azi") {
+      panel.append(
+        h("div", { class: "grid quick2" },
+          quick("#/setup/practice", "Antrenament", "Alegi capitolele și exersezi pe loc", "bolt"),
+          quick("#/setup/exam", "Simulare", "Test cronometrat în format oficial", "timer"),
+          quick("#/setup/pages", "Cu cartea", "Grile strict pe paginile citite", "pages"),
+          quick("#/asistent", "UAsk AI", "Întreabă sau caută în manuale", "sparkles")),
+        tipCard(),
+      );
+    } else if (homeTab === "manuale") {
+      for (const b of content.books) {
+        const chs = content.chaptersInBook(b.id);
+        const total = chs.reduce((t, c) => t + c.questionCount, 0);
+        const seen = chs.reduce((t, c) => t + (s.perChapter.get(c.id)?.seen ?? 0), 0);
+        panel.append(
+          h("a", { href: `#/carte/${b.id}`, class: "surface", style: { color: "var(--text)" }, "aria-label": `${b.field}: ${seen} din ${total} grile rezolvate` },
+            h("div", { class: "row" },
+              h("div", { style: { flex: "1" } }, h("div", { class: "headline", text: b.field }),
+                h("div", { class: "footnote", text: `${b.short} · ${chs.length} capitole · ${formatNumber(total)} grile` })),
+              h("span", { style: { color: "var(--accent)", font: "600 15px var(--rounded)" }, text: percent(seen, total) })),
+            h("div", { style: { marginTop: "8px" } }, meter(seen / Math.max(1, total)))),
+        );
+      }
+    } else {
+      const allAnswers = data.all("answers");
+      const dna = mistakeDNA(allAnswers, ctx.records([...new Set(allAnswers.map((a) => a.qid))]));
+      panel.append(
+        h("div", { class: "grid stats" },
+          statTile(formatNumber(s.distinct), `rezolvate din ${formatNumber(content.questions.size)} (${percent(s.distinct, content.questions.size)})`, "checkCircle"),
+          statTile(percent(s.exactAnswers, s.totalAnswers), "complet corecte", "seal"),
+          statTile(String(s.wrongTracked), "greșite de reluat", "redo", "var(--terracotta)"),
+          statTile(String(s.cardsDue), "flashcarduri azi", "cards")),
+        dna.wrongTotal >= 3
+          ? surface({ class: "stack", style: { gap: "8px" } },
+              h("div", { class: "headline", text: "ADN-ul greșelilor tale" }),
+              h("div", { class: "dna-bar" },
+                dna.cmOver ? pill(`Prea multe variante CM: ${dna.cmOver}`, { tint: "var(--terracotta)" }) : null,
+                dna.cmUnder ? pill(`Prea puține variante CM: ${dna.cmUnder}`, { tint: "var(--terracotta)" }) : null,
+                dna.negation ? pill(`Capcane negație: ${dna.negation}`, { tint: "var(--danger)" }) : null,
+                dna.numeric ? pill(`Praguri/cifre: ${dna.numeric}`, { tint: "var(--accent)" }) : null),
+              dna.topWeakChapters.length ? h("div", { class: "footnote", text: "Merită recapitulate: " +
+                dna.topWeakChapters.map((w) => `${content.chapterInfo(w.chapterID)?.title ?? w.chapterID} (-${w.lostPoints}p)`).join(" · ") }) : null)
+          : surface({}, h("div", { class: "footnote", text: "ADN-ul greșelilor apare automat după ce rezolvi câteva grile și identificăm tiparele unde pierzi puncte." })),
+      );
+    }
+  }
 
-  const stats = h("div", { class: "grid stats" },
-    statTile(formatNumber(s.distinct), `grile rezolvate din ${formatNumber(content.questions.size)} (${percent(s.distinct, content.questions.size)})`, "checkCircle"),
-    statTile(percent(s.exactAnswers, s.totalAnswers), "răspunsuri complet corecte", "seal"),
-    statTile(String(s.wrongTracked), "grile greșite în repetare", "redo", "var(--terracotta)"),
-    statTile(String(s.cardsDue), "flashcarduri de repetat azi", "cards"));
-
+  drawPanel();
   return {
     title: "genMed", large: true, tab: "acasa",
-    el: h("div", { class: "stack" }, header, examCard, resume, sectionTitle("Începe"), quickGrid, dnaCard, sectionTitle("Specialități"), ...specialties,
-      sectionTitle("Progres"), stats),
+    el: h("div", { class: "stack" }, header, examCard, primaryCTA, tabsWrap, panel),
   };
 }
 
@@ -131,8 +160,8 @@ export function chapterRow(ch, progress, locked = false) {
       h("span", { style: { fontWeight: "500" }, text: ch.title }),
       locked ? pill("Pro", { tint: "var(--terracotta)" }) : null),
     h("div", { class: "footnote" }, `${ch.questionCount} grile`,
-      progress?.seen ? ` · ${progress.seen} rezolvate, ${Math.round((100 * progress.right) / progress.seen)}% corecte` : "",
-      ch.hasSummary ? " · " : "", ch.hasSummary ? pill("AI", { iconName: "sparkles", tint: "var(--text-2)", label: "are rezumat" }) : null),
+      progress?.seen ? ` · ${progress.seen} făcute, ${Math.round((100 * progress.right) / progress.seen)}% corecte` : "",
+      ch.hasSummary ? " · " : "", ch.hasSummary ? pill("Sinteză", { tint: "var(--text-2)" }) : null),
     progress?.seen ? h("div", { style: { marginTop: "6px" } }, meter(progress.seen / Math.max(1, ch.questionCount))) : null);
 }
 
@@ -140,7 +169,7 @@ export function bookView(ctx, bookID) {
   const b = ctx.content.book(bookID);
   const s = progressStats(ctx);
   return {
-    title: b?.field ?? "Carte", large: true, tab: "acasa",
+    title: b?.field ?? "Manual", large: true, tab: "acasa",
     el: h("div", { class: "group" }, ctx.content.chaptersInBook(bookID).map((ch) =>
       h("a", { href: `#/capitol/${ch.id}`, class: "cell" }, chapterRow(ch, s.perChapter.get(ch.id), ctx.content.isChapterLocked?.(ch.id) ?? false), h("span", { class: "chev" }, icon("chevronRight", 16))))),
   };

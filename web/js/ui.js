@@ -1,6 +1,7 @@
 // Small DOM toolkit for genMed web. Everything is built with createElement/textContent: no innerHTML, so text from
 // the manual, the server or the student can never inject markup.
 import { icon } from "./icons.js";
+import { pickTip, categoryMeta, TIP_CATEGORIES } from "./tips.js";
 
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -118,6 +119,46 @@ export function stepperCell(label, value, min, max, step, onChange) {
   return h("div", { class: "cell" }, h("div", { class: "grow", text: label }), h("span", { class: "stepper" }, dec, inc));
 }
 
+/** Editable numeric row with direct typing, optional quick presets, and -/+ buttons. */
+export function numberCell(label, value, min, max, step, onChange, { presets = [], testid = null } = {}) {
+  const clamp = (raw) => {
+    const n = parseInt(String(raw), 10);
+    if (!Number.isFinite(n)) return value;
+    return Math.max(min, Math.min(max, n));
+  };
+  const input = h("input", {
+    type: "number",
+    inputmode: "numeric",
+    class: "num-input",
+    min: String(min),
+    max: String(max),
+    value: String(value),
+    "aria-label": label,
+    "data-testid": testid,
+    on: {
+      change: (e) => { const v = clamp(e.target.value); e.target.value = String(v); if (v !== value) onChange(v); },
+      keydown: (e) => { if (e.key === "Enter") { e.preventDefault(); const v = clamp(e.target.value); if (v !== value) onChange(v); } },
+    },
+  });
+  const dec = h("button", { type: "button", text: "−", "aria-label": `Scade ${label}`, disabled: value <= min,
+    on: { click: () => onChange(Math.max(min, value - step)) } });
+  const inc = h("button", { type: "button", text: "+", "aria-label": `Crește ${label}`, disabled: value >= max,
+    on: { click: () => onChange(Math.min(max, value + step)) } });
+  const validPresets = presets.filter((p) => p >= min && p <= max);
+  return h("div", { class: "cell", style: { flexDirection: "column", alignItems: "stretch", gap: "10px" } },
+    h("div", { class: "row", style: { gap: "10px" } },
+      h("div", { class: "grow", style: { fontWeight: "500" }, text: label }),
+      h("span", { class: "stepper num-stepper" }, dec, input, inc)),
+    validPresets.length ? h("div", { class: "preset-row" }, validPresets.map((p) =>
+      h("button", {
+        type: "button",
+        class: `chip-btn${p === value ? " active" : ""}`,
+        "aria-pressed": String(p === value),
+        text: String(p),
+        on: { click: () => onChange(p) },
+      }))) : null);
+}
+
 export function select(value, options, onChange, label) {
   const el = h("select", { "aria-label": label, on: { change: (e) => onChange(e.target.value) } });
   for (const o of options) {
@@ -144,6 +185,59 @@ export function emptyState(iconName, title, desc = null, action = null) {
 }
 
 export const spinner = () => h("div", { class: "spinner", role: "progressbar", "aria-label": "Se încarcă" });
+
+/** Video-game style loading card displaying a curated Rezidențiat tip across 3 categories. */
+export function loadingTip(message = "Se încarcă…") {
+  let tip = pickTip();
+  const box = h("div", { class: "loading-tip", "data-testid": "loading-tip" });
+  function draw() {
+    const meta = categoryMeta(tip.category);
+    clear(box);
+    box.append(
+      spinner(),
+      h("p", { class: "footnote", style: { margin: "0 0 14px", textAlign: "center" }, text: message }),
+      surface({ class: "stack tip-card", style: { gap: "10px" } },
+        h("div", { class: "row", style: { alignItems: "center" } },
+          pill(meta.label, { tint: meta.tint }),
+          h("span", { class: "spacer" }),
+          h("button", { type: "button", class: "linkbtn", style: { fontSize: "13px", fontWeight: "600" }, text: "Alt sfat",
+            on: { click: () => { tip = pickTip(); draw(); } } })),
+        h("p", { style: { margin: 0, fontSize: "15px", lineHeight: "1.45" }, text: tip.text })),
+    );
+  }
+  draw();
+  return box;
+}
+
+/** Interactive Rezidențiat tip card with category filters (Medicină · Învățare · Strategie examen). */
+export function tipCard() {
+  let filter = null;
+  let tip = pickTip();
+  const wrap = surface({ class: "stack tip-card", style: { gap: "10px" }, "data-testid": "study-tip-card" });
+  const cats = [null, ...Object.keys(TIP_CATEGORIES)];
+
+  function draw() {
+    const meta = categoryMeta(tip.category);
+    clear(wrap);
+    wrap.append(
+      h("div", { class: "row", style: { alignItems: "center" } },
+        pill(meta.label, { tint: meta.tint }),
+        h("span", { class: "spacer" }),
+        h("button", { type: "button", class: "linkbtn", style: { fontSize: "13px", fontWeight: "600" }, text: "Alt sfat",
+          on: { click: () => { tip = pickTip(filter); draw(); } } })),
+      h("p", { style: { margin: 0, fontSize: "15px", lineHeight: "1.45" }, text: tip.text }),
+      h("div", { class: "preset-row" }, cats.map((cid) =>
+        h("button", {
+          type: "button",
+          class: `chip-btn${filter === cid ? " active" : ""}`,
+          text: cid ? TIP_CATEGORIES[cid].label : "Toate",
+          on: { click: () => { filter = cid; tip = pickTip(filter); draw(); } },
+        }))),
+    );
+  }
+  draw();
+  return wrap;
+}
 
 export function logo(size = 64) {
   return h("span", { class: "logo", vars: { "--s": `${size}px` }, style: { width: `${size}px`, height: `${size}px` }, role: "img", "aria-label": "genMed" },

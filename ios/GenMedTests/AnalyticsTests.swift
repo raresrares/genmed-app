@@ -153,4 +153,15 @@ struct ChapterBreakdownAndFilterTests {
         let p3 = DailyGoal.progress(answeredToday: -5, target: 0)
         #expect(p3.answered == 0 && p3.target == 5)
     }
+
+    @Test func studyTipsCoverAllThreeCategoriesAndAvoidImmediateRepeat() {
+        #expect(TipCategory.allCases.count == 3)
+        for cat in TipCategory.allCases {
+            let matching = StudyTips.all.filter { $0.category == cat }
+            #expect(matching.count >= 10)
+            let first = StudyTips.random(category: cat)
+            let second = StudyTips.random(category: cat, excluding: first.id)
+            #expect(first.category == cat && second.category == cat && second.id != first.id)
+        }
+    }
 }

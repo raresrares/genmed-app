@@ -135,14 +135,26 @@ test("cutoffsView filters drills, reveals official answer, and tracks known/miss
   assert.ok(view.el.textContent.includes("✗ 1"));
 });
 
-test("studyHub, chapterHub, companionView, homeView, and legal views render without raw paragraphs", async () => {
+test("studyHub, chapterHub, companionView, homeView, and legal views render with clean sub-tabs and zero raw paragraphs", async () => {
   const ctx = await makeTestContext();
   const home = homeView(ctx);
+  assert.ok(home.el.byTestId("study-tip-card"));
+  // Switch Home sub-tab from Azi -> Manuale -> Progres
+  const homeTabs = home.el.querySelectorAll('button[role="radio"]');
+  assert.equal(homeTabs.length, 3);
+  homeTabs[1].click();
   assert.ok(home.el.textContent.includes("Kumar & Clark"));
+  homeTabs[2].click();
+  assert.ok(home.el.textContent.includes("ADN-ul greșelilor"));
+  homeTabs[0].click();
 
   const hub = studyHub(ctx);
   assert.ok(hub.el.textContent.includes("Cap. 30. Cardiologie"));
   assert.ok(hub.el.textContent.includes("1045–1128"));
+  const studyTabs = hub.el.querySelectorAll('button[role="radio"]');
+  studyTabs[1].click();
+  assert.ok(hub.el.textContent.includes("UAsk AI & Căutare rapidă"));
+  studyTabs[0].click();
 
   const ch = await chapterHub(ctx, "c7");
   assert.ok(ch.el.textContent.includes("Cu cartea pe birou"));
@@ -157,7 +169,7 @@ test("studyHub, chapterHub, companionView, homeView, and legal views render with
   assert.ok(sourcesView(ctx).el.textContent.includes("Kumar & Clark"));
 });
 
-test("assistantView localQuestionSearch finds accent-insensitive matches and switches tabs cleanly", async () => {
+test("assistantView localQuestionSearch finds accent-insensitive matches and search button uses compact layout", async () => {
   resetAssistantState();
   const ctx = await makeTestContext();
   const found = localQuestionSearch(ctx, "insuficienta", "c7");
@@ -167,7 +179,10 @@ test("assistantView localQuestionSearch finds accent-insensitive matches and swi
   assert.equal(localQuestionSearch(ctx, "insuficienta", "c99").length, 0);
 
   const view = assistantView(ctx, new URLSearchParams("tab=search&ch=c7"));
-  assert.ok(view.el.querySelector('input[type="search"]'));
+  const input = view.el.byTestId("search-input");
+  const submit = view.el.byTestId("search-submit");
+  assert.ok(input && submit);
+  assert.ok(submit.className.includes("small"));
 });
 
 test("testsHub, setupView, flashcards decksView, and settingsView render and create tests/decks cleanly", async () => {
@@ -249,4 +264,27 @@ test("homeView displays exam countdown and daily goal progress", async () => {
   assert.ok(card);
   assert.ok(card.textContent.includes("zile până la Rezidențiat"));
   assert.ok(card.textContent.includes("0 / 40 grile"));
+});
+
+test("Rezidențiat loading tips cover 3 categories and setupView provides direct editable number input + presets", async () => {
+  const { STUDY_TIPS, TIP_CATEGORIES, pickTip } = await import("../js/tips.js");
+  const { loadingTip } = await import("../js/ui.js");
+  const { setupView } = await import("../js/views/tests.js");
+
+  assert.deepEqual(Object.keys(TIP_CATEGORIES).sort(), ["invatare", "medicina", "strategie"]);
+  for (const cat of Object.keys(TIP_CATEGORIES)) {
+    assert.ok(STUDY_TIPS.filter((t) => t.category === cat).length >= 10);
+    assert.equal(pickTip(cat).category, cat);
+  }
+  const loader = loadingTip("Se încarcă grilele…");
+  assert.ok(loader.textContent.includes("Se încarcă grilele…"));
+  assert.ok(loader.textContent.includes("Alt sfat"));
+
+  const ctx = await makeTestContext();
+  const setup = setupView(ctx, "practice", new URLSearchParams());
+  const numInput = setup.el.byTestId("setup-count");
+  assert.ok(numInput);
+  assert.equal(numInput.getAttribute("type"), "number");
+  assert.ok(setup.el.textContent.includes("Pe loc (Antrenament)"));
+  assert.ok(setup.el.textContent.includes("La final (Examen)"));
 });

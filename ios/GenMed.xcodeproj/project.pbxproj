@@ -108,7 +108,7 @@
 			);
 			name = GenMed;
 			productName = GenMed;
-			productReference = 6E0000000000000000000004;
+			productReference = 6E0000000000000000000004 /* GenMed.app */;
 			productType = "com.apple.product-type.application";
 		};
 		6E0000000000000000000012 /* GenMedTests */ = {
@@ -129,7 +129,7 @@
 			);
 			name = GenMedTests;
 			productName = GenMedTests;
-			productReference = 6E0000000000000000000005;
+			productReference = 6E0000000000000000000005 /* GenMedTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */

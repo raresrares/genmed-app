@@ -2,48 +2,78 @@ import SwiftData
 import SwiftUI
 
 struct StudyHubView: View {
+    enum Tab: String, CaseIterable, Identifiable {
+        case capitole = "Capitole"
+        case instrumente = "Instrumente"
+        var id: String { rawValue }
+    }
+
     @Environment(ContentStore.self) private var content
+    @State private var selectedTab: Tab = .capitole
+    @State private var bookFilter: String = ""
+    @State private var query: String = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(text: "Instrumente")
-                tile(.assistant(chapter: nil), "UAsk AI & Căutare rapidă",
-                     "Răspunsuri strict din bibliografia oficială (cu pagina din carte) și căutare instant.", "sparkles")
-                tile(.cutoffs(chapter: nil), "Cifre, Doze & Tabele",
-                     "Antrenor rapid pentru praguri clinice, scoruri și tabele extrase din tematică.", "bolt.fill")
-                tile(.recall(chapter: nil), "Active recall",
-                     "Alegi o secțiune, scrii din memorie, primești verificarea pe idei esențiale.", "brain.head.profile")
-                tile(.cloze(chapter: nil), "Fill in the blanks",
-                     "Fraze clinice sintetizate cu termenii cheie lipsă.", "text.insert")
-                tile(.notes, "Notițe", "Notițele tale personale, organizate pe capitole și pagini.", "note.text")
-                tile(.sources, "Referințe și metodologie", "Tematica oficială și alinierea la Erata MS.", "books.vertical")
+                Picker("Secțiuni Studiu", selection: $selectedTab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
 
-                SectionTitle(text: "Capitole & Exam-Yield", trailing: "\(content.chapters.count)").padding(.top, 8)
-                Text("Book-Companion (cu cartea tipărită pe birou), carduri de concept, rezumat, mindmap și grile pe pagini reale.")
-                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                ForEach(content.books) { book in
-                    Text(book.title).font(.rounded(.headline)).foregroundStyle(Theme.textSecondary).padding(.top, 6)
-                    VStack(spacing: 0) {
-                        ForEach(content.chapters(inBook: book.id)) { ch in
-                            NavigationLink(value: Route.chapter(ch.id)) {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(ch.title).font(.body).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.leading)
-                                        Text("p. \(ch.pageFrom)–\(ch.pageTo) · \(ch.questionCount) grile" + (ch.yieldTier == "hot" ? " · High-Yield" : ""))
-                                            .font(.caption).foregroundStyle(ch.yieldTier == "hot" ? Theme.terracotta : Theme.textSecondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.textSecondary)
-                                }
-                                .padding(.vertical, 11)
-                                .contentShape(Rectangle())
+                if selectedTab == .instrumente {
+                    tile(.assistant(chapter: nil), "UAsk AI & Căutare rapidă",
+                         "Întreabă AI cu pagină din carte sau caută instant în grile.", "sparkles")
+                    tile(.cutoffs(chapter: nil), "Cifre, Doze & Tabele",
+                         "Praguri clinice și scoruri frecvente la examen.", "bolt.fill")
+                    tile(.recall(chapter: nil), "Active recall",
+                         "Scrii din memorie ideile cheie și vezi ce ai omis.", "brain.head.profile")
+                    tile(.cloze(chapter: nil), "Fill in the blanks",
+                         "Fraze scurte cu termenii cheie lipsă.", "text.insert")
+                    tile(.notes, "Notițele mele", "Notițe organizate pe capitole și pagini.", "note.text")
+                    tile(.sources, "Bibliografie și surse", "Tematica oficială și alinierea la Erata MS.", "books.vertical")
+                } else {
+                    TextField("Caută capitol…", text: $query)
+                        .textFieldStyle(.roundedBorder)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            bookChip("", "Toate")
+                            ForEach(content.books) { b in
+                                bookChip(b.id, b.short)
                             }
-                            .buttonStyle(.plain)
-                            if ch.id != content.chapters(inBook: book.id).last?.id { Divider() }
                         }
                     }
-                    .surface(padding: 14)
+
+                    let books = bookFilter.isEmpty ? content.books : content.books.filter { $0.id == bookFilter }
+                    ForEach(books) { book in
+                        let filteredChapters = content.chapters(inBook: book.id).filter { ch in
+                            query.trimmingCharacters(in: .whitespaces).isEmpty || TextTools.matches(ch.title, query: query)
+                        }
+                        if !filteredChapters.isEmpty {
+                            Text(book.title).font(.rounded(.headline)).foregroundStyle(Theme.textSecondary).padding(.top, 4)
+                            VStack(spacing: 0) {
+                                ForEach(filteredChapters) { ch in
+                                    NavigationLink(value: Route.chapter(ch.id)) {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(ch.title).font(.body).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.leading)
+                                                Text("p. \(ch.pageFrom)–\(ch.pageTo) · \(ch.questionCount) grile" + (ch.yieldTier == "hot" ? " · High-Yield" : ""))
+                                                    .font(.caption).foregroundStyle(ch.yieldTier == "hot" ? Theme.terracotta : Theme.textSecondary)
+                                            }
+                                            Spacer()
+                                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.textSecondary)
+                                        }
+                                        .padding(.vertical, 11)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    if ch.id != filteredChapters.last?.id { Divider() }
+                                }
+                            }
+                            .surface(padding: 14)
+                        }
+                    }
                 }
             }
             .padding(16)
@@ -51,6 +81,18 @@ struct StudyHubView: View {
         }
         .screenBackground()
         .navigationTitle("Studiu")
+    }
+
+    private func bookChip(_ id: String, _ label: String) -> some View {
+        let active = bookFilter == id
+        return Button(label) { bookFilter = id }
+            .font(.caption.weight(active ? .semibold : .regular))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(active ? Theme.accent.opacity(0.14) : Theme.surface, in: Capsule())
+            .overlay(Capsule().stroke(active ? Theme.accent : Theme.border, lineWidth: 1))
+            .foregroundStyle(active ? Theme.accent : Theme.textSecondary)
+            .buttonStyle(.plain)
     }
 
     private func tile(_ route: Route, _ title: String, _ subtitle: String, _ icon: String) -> some View {
@@ -132,7 +174,7 @@ struct ChapterLoader<Inner: View>: View {
                 ContentUnavailableView("Capitolul nu a putut fi încărcat", systemImage: "exclamationmark.triangle",
                                        description: Text(error))
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingTipView(message: "Se încarcă capitolul…")
             }
         }
         .task(id: chapterID) {
@@ -519,7 +561,7 @@ struct AssistantView: View {
                     .surface()
 
                     if let error { Text(error).font(.footnote).foregroundStyle(Theme.terracotta).surface() }
-                    if loading { ProgressView().frame(maxWidth: .infinity) }
+                    if loading { LoadingTipView(message: "UAsk AI caută în bibliografia oficială…") }
 
                     if let r = chatResponse, !loading {
                         VStack(alignment: .leading, spacing: 10) {
@@ -541,9 +583,24 @@ struct AssistantView: View {
                         .surface()
                     }
                 } else {
-                    TextField("Caută termen, medicament, scor sau prag…", text: $searchQuery)
-                        .textFieldStyle(.roundedBorder)
-                        .surface(padding: 12)
+                    VStack(alignment: .leading, spacing: 8) {
+                        TextField("Caută termen, medicament, scor sau prag (ex. qSOFA, HbA1c)…", text: $searchQuery)
+                            .textFieldStyle(.roundedBorder)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(["qSOFA", "HbA1c", "FEVS", "CURB-65", "Light"], id: \.self) { term in
+                                    Button(term) { searchQuery = term }
+                                        .font(.caption)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(Theme.surfaceMuted, in: Capsule())
+                                        .foregroundStyle(Theme.textPrimary)
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .surface(padding: 12)
                     if !searchQuery.isEmpty && localMatches.isEmpty {
                         ContentUnavailableView("Niciun rezultat", systemImage: "magnifyingglass")
                     }

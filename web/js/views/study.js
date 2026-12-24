@@ -1,38 +1,96 @@
 // Studiu tab (Sprint 1: Book-Companion Mode replaces textbook reader, Exam-Yield Radar, AMBOSS High-Yield toggle & Concept Cards).
 // Mirrors Features/Study/StudyHubView.swift.
-import { h, featureTile, sectionTitle, surface, group, cell, aiBadge, stepperCell, button, emptyState, pill } from "../ui.js";
+import { h, clear, featureTile, sectionTitle, surface, group, cell, aiBadge, numberCell, segmented, button, emptyState, pill } from "../ui.js";
 import { icon } from "../icons.js";
-import { count, newSchedule } from "../domain.js";
+import { count, matches, newSchedule } from "../domain.js";
 import { uuid } from "../db.js";
 import { createTest } from "./tests.js";
 import { openConceptCard } from "./question-ui.js";
 
 const YIELD_LABELS = { hot: "High-Yield 🔥", medium: "Mediu", standard: "Standard" };
 let highYieldOnly = false;
+let studyTab = "capitole"; // "capitole" | "instrumente"
+let studyBookFilter = "";
+let studySearch = "";
 
 export function studyHub(ctx) {
   const { content } = ctx;
+  const tabsWrap = h("div");
+  const panel = h("div", { class: "stack" });
+
+  function draw() {
+    clear(tabsWrap);
+    tabsWrap.appendChild(
+      segmented(
+        [{ value: "capitole", label: `Capitole (${content.chapters.length})` }, { value: "instrumente", label: "Instrumente" }],
+        studyTab,
+        (v) => { studyTab = v; draw(); },
+        "Secțiuni Studiu",
+      ),
+    );
+    clear(panel);
+
+    if (studyTab === "instrumente") {
+      panel.append(
+        featureTile("#/asistent", "UAsk AI & Căutare rapidă", "Întreabă AI cu pagină din carte sau caută instant în grile.", "sparkles", "AI"),
+        featureTile("#/cifre", "Cifre, Doze & Tabele", "Praguri clinice și scoruri frecvente la examen.", "bolt"),
+        featureTile("#/recall", "Active recall", "Scrii din memorie ideile cheie și vezi ce ai omis.", "brain"),
+        featureTile("#/completari", "Fill in the blanks", "Fraze scurte cu termenii cheie lipsă.", "insert"),
+        featureTile("#/notite", "Notițele mele", "Notițe organizate pe capitole și pagini.", "note"),
+        featureTile("#/surse", "Bibliografie și surse", "Tematica oficială și alinierea la Erata MS.", "books"),
+      );
+      return;
+    }
+
+    const filterInput = h("input", {
+      type: "search",
+      placeholder: "Caută capitol…",
+      value: studySearch,
+      on: { input: (e) => { studySearch = e.target.value; drawChaptersList(); } },
+    });
+    const bookChips = h("div", { class: "preset-row" }, [
+      { id: "", label: "Toate" },
+      ...content.books.map((b) => ({ id: b.id, label: b.short })),
+    ].map((b) => h("button", {
+      type: "button",
+      class: `chip-btn${studyBookFilter === b.id ? " active" : ""}`,
+      text: b.label,
+      on: { click: () => { studyBookFilter = b.id; draw(); } },
+    })));
+    const listWrap = h("div", { class: "stack" });
+
+    function drawChaptersList() {
+      clear(listWrap);
+      const books = studyBookFilter ? content.books.filter((b) => b.id === studyBookFilter) : content.books;
+      let shownAny = false;
+      for (const b of books) {
+        const chs = content.chaptersInBook(b.id).filter((c) => !studySearch.trim() || matches(c.title, studySearch));
+        if (!chs.length) continue;
+        shownAny = true;
+        listWrap.append(
+          h("section", {},
+            h("div", { class: "group-label", style: { marginLeft: "4px", marginTop: "8px" }, text: b.title }),
+            h("div", { class: "group" }, chs.map((c) => cell({
+              href: `#/capitol/${c.id}`,
+              title: c.title,
+              subtitle: `p. ${c.pageFrom}–${c.pageTo} · ${c.questionCount} grile`,
+              detail: content.isChapterLocked?.(c.id)
+                ? pill("Pro", { tint: "var(--terracotta)" })
+                : (c.yieldTier === "hot" ? h("span", { class: "yield-hot", text: "High-Yield" }) : null),
+            })))),
+        );
+      }
+      if (!shownAny) listWrap.append(emptyState("search", "Niciun capitol găsit", "Încearcă alt termen sau apasă „Toate”."));
+    }
+
+    panel.append(filterInput, bookChips, listWrap);
+    drawChaptersList();
+  }
+
+  draw();
   return {
     title: "Studiu", large: true, tab: "studiu",
-    el: h("div", { class: "stack" },
-      sectionTitle("Instrumente"),
-      featureTile("#/asistent", "UAsk AI & Căutare rapidă", "Răspunsuri strict din bibliografia oficială (cu pagina din carte) și căutare instant.", "sparkles", "AI"),
-      featureTile("#/cifre", "Cifre, Doze & Tabele", "Antrenor rapid pentru praguri clinice, scoruri și tabele extrase din tematică.", "bolt", "Nou"),
-      featureTile("#/recall", "Active recall", "Scrii din memorie ideile esențiale ale unei secțiuni și verifici ce ai omis.", "brain"),
-      featureTile("#/completari", "Fill in the blanks", "Fraze clinice sintetizate cu termenii cheie lipsă.", "insert"),
-      featureTile("#/notite", "Notițe", "Notițele tale personale, organizate pe capitole și pagini.", "note"),
-      featureTile("#/surse", "Referințe și metodologie", "Tematica oficială (Kumar, Lawrence, Sinopsis) și alinierea la Erata MS.", "books"),
-      sectionTitle("Capitole & Exam-Yield", String(content.chapters.length)),
-      h("p", { class: "footnote", style: { margin: "0" }, text: "Book-Companion (cu cartea tipărită pe birou), carduri de concept, rezumat, mindmap și grile pe pagini reale." }),
-      content.books.map((b) => h("section", {}, h("div", { class: "group-label", style: { marginLeft: "4px" }, text: b.title }),
-        h("div", { class: "group" }, content.chaptersInBook(b.id).map((c) => cell({
-          href: `#/capitol/${c.id}`,
-          title: c.title,
-          subtitle: `p. ${c.pageFrom}–${c.pageTo} · ${c.questionCount} grile${c.estRealExamHits ? ` · ~${c.estRealExamHits} apariții Rezi` : ""}`,
-          detail: content.isChapterLocked?.(c.id)
-            ? pill("Pro", { tint: "var(--terracotta)" })
-            : (c.yieldTier === "hot" ? h("span", { class: "yield-hot", text: "High-Yield" }) : null),
-        })))))),
+    el: h("div", { class: "stack" }, tabsWrap, panel),
   };
 }
 
@@ -178,8 +236,8 @@ export async function companionView(ctx, id, query) {
           info.yieldTier === "hot" ? pill("High-Yield 🔥", { tint: "var(--terracotta)" }) : null),
         h("div", { class: "footnote", text: "Deschide manualul tipărit la paginile pe care le citești acum, apoi fixează-le cu puncte-cheie, grile strict pe acele pagini și Active Recall." })),
       h("div", { class: "group" },
-        stepperCell(`De la p. ${from}`, from, info.pageFrom, info.pageTo, 1, (v) => setRange(v, Math.max(v, to))),
-        stepperCell(`Până la p. ${to}`, to, from, info.pageTo, 1, (v) => setRange(from, v))),
+        numberCell("De la pagina", from, info.pageFrom, info.pageTo, 1, (v) => setRange(v, Math.max(v, to))),
+        numberCell("Până la pagina", to, from, info.pageTo, 1, (v) => setRange(from, v))),
       button(`Grile strict din p. ${from}–${to} · ${count(pageQs.length, "grilă", "grile")}`, startTest, { disabled: pageQs.length === 0 }),
       guides.length ? h("div", { class: "stack" },
         sectionTitle("Ce să subliniezi în carte", String(guides.length)),

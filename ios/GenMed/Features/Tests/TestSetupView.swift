@@ -77,7 +77,11 @@ struct TestSetupView: View {
     @State private var poolSize = 0
     @State private var includeNotDue = false
     @State private var showChapters = false
+    @State private var showAdvanced = false
+    @State private var myQuestionCount = 0
     @State private var error: String?
+
+    private let countPresets = [10, 20, 50, 100, 200]
 
     init(mode: TestMode, presetChapter: String?) {
         self.mode = mode
@@ -101,22 +105,31 @@ struct TestSetupView: View {
 
     var body: some View {
         Form {
-            Section { Text(intro).font(.callout).foregroundStyle(Theme.textSecondary) }
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(intro).font(.callout).foregroundStyle(Theme.textSecondary)
+                    if mode == .exam {
+                        FlowLayout(spacing: 6, lineSpacing: 6) {
+                            Pill(text: "50 CS · 4p", tint: Theme.accent)
+                            Pill(text: "150 CM · 5p", tint: Theme.terracotta)
+                            Pill(text: "Timp: \(DateFormatting.duration(Scoring.examTimeLimit(questionCount: min(config.count, max(poolSize, 1)))))", tint: Theme.textSecondary)
+                        }
+                    }
+                }
+            }
             if mode == .pages { pagesSection } else { chaptersSection }
-            if mode == .exam || mode == .practice { sourcesSection }
             if mode == .wrong {
                 Section {
-                    Toggle("Include și grilele care nu sunt încă scadente", isOn: $includeNotDue)
-                } footer: {
-                    Text("Implicit primești doar grilele programate pentru azi: cele greșite recent și cele care trebuie verificate din nou după 1, 3 sau 7 zile.")
+                    Toggle("Arată și grilele programate pentru zilele următoare", isOn: $includeNotDue)
                 }
             }
             optionsSection
+            advancedSection
             Section {
                 Button {
                     start()
                 } label: {
-                    Text(poolSize == 0 ? "Nu există grile" : "Începe · \(min(config.count, poolSize)) grile")
+                    Text(poolSize == 0 ? "Nu există grile în selecție" : "Începe · \(min(config.count, poolSize)) grile")
                 }
                 .buttonStyle(.primary)
                 .listRowInsets(EdgeInsets())
@@ -140,11 +153,11 @@ struct TestSetupView: View {
 
     private var intro: String {
         switch mode {
-        case .exam: "Ca la examen: grilele cu complement simplu (4 puncte) apoi cele cu complement multiplu (5 puncte, câte un punct pe variantă), cu 4 ore pentru 200 de grile. Corectura apare la final."
-        case .practice: "Alegi capitolele și numărul de grile; după fiecare răspuns vezi corectura, explicația și citatul din manual."
-        case .wrong: "Grilele la care ai greșit, programate inteligent: revin după 1, 3 și 7 zile și ies din repetare după 3 răspunsuri corecte la rând."
-        case .pages: "Alege capitolul și paginile citite: primești doar grilele scrise din acele pagini."
-        case .community: "Grile scrise de alți studenți."
+        case .exam: "Test cronometrat în formatul oficial de Rezidențiat."
+        case .practice: "Exersezi în ritmul tău, cu explicații imediat după răspuns."
+        case .wrong: "Reiei automat grilele greșite până le răspunzi corect de 3 ori la rând."
+        case .pages: "Alegi capitolul și paginile citite azi din manual."
+        case .community: "Grile partajate de colegi."
         }
     }
 
@@ -177,9 +190,25 @@ struct TestSetupView: View {
                 }
             }
             if let ch = config.chapterIDs.first.flatMap(content.chapterInfo) {
-                Stepper("De la pagina \(config.pageFrom)", value: $config.pageFrom, in: ch.pageFrom...ch.pageTo)
-                Stepper("Până la pagina \(config.pageTo)", value: $config.pageTo, in: config.pageFrom...ch.pageTo)
-                Text("Capitolul are paginile \(ch.pageFrom)–\(ch.pageTo).").font(.footnote).foregroundStyle(Theme.textSecondary)
+                HStack {
+                    Text("De la pagina")
+                    Spacer()
+                    TextField("p.", value: $config.pageFrom, format: .number)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 64)
+                    Stepper("", value: $config.pageFrom, in: ch.pageFrom...ch.pageTo).labelsHidden()
+                }
+                HStack {
+                    Text("Până la pagina")
+                    Spacer()
+                    TextField("p.", value: $config.pageTo, format: .number)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 64)
+                    Stepper("", value: $config.pageTo, in: config.pageFrom...ch.pageTo).labelsHidden()
+                }
+                Text("Capitolul acoperă paginile \(ch.pageFrom)–\(ch.pageTo) din manual.").font(.footnote).foregroundStyle(Theme.textSecondary)
             }
         } header: {
             Text("Pagini citite")
@@ -192,34 +221,81 @@ struct TestSetupView: View {
         }
     }
 
-    private var sourcesSection: some View {
-        Section("Surse") {
-            Toggle("Banca de grile (\(content.questions.count))", isOn: $config.includeBank)
-            Toggle("Grilele mele", isOn: $config.includeMine)
-            if community.enabled { Toggle("Grile din comunitate", isOn: $config.includeCommunity) }
-            Toggle("Doar grile nerezolvate", isOn: $config.unseenOnly)
-        }
-    }
-
     private var optionsSection: some View {
         Section {
             if mode != .pages {
-                Stepper("Număr de grile: \(config.count)", value: $config.count, in: 5...200, step: 5)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Câte grile?")
+                        Spacer()
+                        TextField("Nr.", value: Binding(
+                            get: { config.count },
+                            set: { config.count = max(5, min(200, $0)) }
+                        ), format: .number)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 58)
+                        .font(.rounded(.headline))
+                        Stepper("", value: $config.count, in: 5...200, step: 5).labelsHidden()
+                    }
+                    HStack(spacing: 6) {
+                        ForEach(countPresets, id: \.self) { n in
+                            Button("\(n)") {
+                                config.count = n
+                                Haptics.selection()
+                            }
+                            .font(.caption.weight(config.count == n ? .bold : .medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(config.count == n ? Theme.accent.opacity(0.15) : Theme.surfaceMuted, in: Capsule())
+                            .foregroundStyle(config.count == n ? Theme.accent : Theme.textSecondary)
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
-            Toggle("Corectură după fiecare grilă", isOn: $config.live)
-            Toggle("Ordine aleatorie a grilelor", isOn: $config.shuffleQuestions)
-            Toggle("Ordine aleatorie a variantelor", isOn: $config.shuffleOptions)
-            if mode == .exam {
-                LabeledContent("Timp", value: DateFormatting.duration(Scoring.examTimeLimit(questionCount: min(config.count, max(poolSize, 1)))))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Când vezi răspunsul corect?")
+                    Spacer()
+                    Text(config.live ? "După fiecare grilă" : "La final")
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                }
+                Picker("Corectură", selection: $config.live) {
+                    Text("Pe loc (Antrenament)").tag(true)
+                    Text("La final (Examen)").tag(false)
+                }
+                .pickerStyle(.segmented)
             }
         } header: {
-            Text("Opțiuni")
+            Text("Configurare")
         } footer: {
-            Text("Disponibile: " + DateFormatting.count(poolSize, "grilă", "grile") + "." + (config.shuffleQuestions ? "" : " Fără amestecare, grilele CS vin primele, apoi CM, în ordinea manualului."))
+            Text("Disponibile în selecție: " + DateFormatting.count(poolSize, "grilă", "grile") + ".")
+        }
+    }
+
+    private var advancedSection: some View {
+        Section {
+            DisclosureGroup("Opțiuni avansate (filtre și amestecare)", isExpanded: $showAdvanced) {
+                if mode == .exam || mode == .practice {
+                    Toggle("Doar grile noi (nerezolvate)", isOn: $config.unseenOnly)
+                }
+                Toggle("Amestecă ordinea grilelor", isOn: $config.shuffleQuestions)
+                Toggle("Amestecă variantele A–E", isOn: $config.shuffleOptions)
+                if (mode == .exam || mode == .practice) && myQuestionCount > 0 {
+                    Toggle("Include grilele create de mine (\(myQuestionCount))", isOn: $config.includeMine)
+                    Toggle("Include grilele oficiale genMed (\(content.questions.count))", isOn: $config.includeBank)
+                }
+                if (mode == .exam || mode == .practice) && community.enabled {
+                    Toggle("Include grile din comunitate", isOn: $config.includeCommunity)
+                }
+            }
         }
     }
 
     private func recount() {
+        let mine = (try? context.fetch(FetchDescriptor<UserQuestion>(predicate: #Predicate { !$0.pendingDeletion }))) ?? []
+        myQuestionCount = mine.count
         poolSize = Set(TestPool(content: content, context: context).ids(for: config, wrongIncludeNotDue: includeNotDue)).count
     }
 

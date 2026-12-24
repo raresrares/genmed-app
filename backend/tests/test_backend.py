@@ -304,11 +304,15 @@ def test_content_path_traversal_and_search_scrubbed():
     assert client.get("/genmed/content/..%2F..%2Fetc%2Fpasswd").status_code in (400, 404)
     assert client.get("/genmed/content/nonexistent.json").status_code == 404
 
-    # /api/v1/search strips raw text/snippet keys from paragraph hits
+    # /api/v1/search strips raw text/snippet keys from paragraph hits AND indexes 2-letter medical acronyms (e.g. "IC")
     sr = client.get("/api/v1/search", params={"q": "insuficienta cardiaca", "limit": 5})
     assert sr.status_code == 200
     body = sr.json()
     assert all("text" not in p and "snippet" not in p for p in body["paragraphs"])
+
+    acronym = client.get("/api/v1/search", params={"q": "IC", "limit": 5})
+    assert acronym.status_code == 200
+    assert len(acronym.json()["paragraphs"]) >= 1
 
 
 def test_sync_tombstones_and_anonymous_reports_and_admin_ui():

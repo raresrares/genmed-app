@@ -1,13 +1,13 @@
-// Cited RAG AI Chat ("Întreabă manualele") + Global Search over textbook paragraphs, VLM tables/figures, and questions.
-import { h, clear, surface, sectionTitle, pill, button, spinner, emptyState, aiBadge } from "../ui.js";
-import { icon } from "../icons.js";
+// UAsk AI Tutor + Fast Global Search over concepts & 12,310+ questions.
+// Fixes: search input layout (.btn.small), 2-char medical acronyms, instant local fallback + clickable question previews.
+import { h, clear, surface, sectionTitle, pill, button, segmented, loadingTip, emptyState, aiBadge } from "../ui.js";
 import { api } from "../community.js";
 import { matches } from "../domain.js";
-import { openCardEditor } from "./editors.js";
+import { openReview } from "./results.js";
 
 const state = {
   tab: "chat", // "chat" | "search"
-  mode: "academic", // "academic" | "simplified"
+  mode: "simplified", // "simplified" | "academic"
   cid: "",
   question: "",
   searchQuery: "",
@@ -18,7 +18,6 @@ const state = {
 };
 
 function citationCard(ctx, c) {
-  const modLabel = c.modality && c.modality !== "text" ? c.modality.toUpperCase() : null;
   const href = c.cid ? `#/companion/${c.cid}${c.page ? `?from=${c.page}&to=${c.page}` : ""}` : null;
   return surface(
     { class: "stack", style: { gap: "6px" } },
@@ -26,25 +25,27 @@ function citationCard(ctx, c) {
       "div",
       { class: "row", style: { flexWrap: "wrap", gap: "6px", alignItems: "center" } },
       pill(`[${c.n}]`),
-      modLabel ? pill(modLabel, { tint: "var(--terracotta)" }) : null,
       h("span", { class: "footnote", style: { fontWeight: "600" }, text: `${c.book} · ${c.chapter}` }),
-      c.page ? h("span", { class: "footnote", text: `p. ${c.page} (manual tipărit)` }) : null,
+      c.page ? h("span", { class: "footnote", text: `p. ${c.page}` }) : null,
       h("span", { class: "spacer" }),
-      href ? h("a", { href, class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Deschide Book-Companion" }) : null
+      href ? h("a", { href, class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Deschide paginile →" }) : null,
     ),
-    c.heading ? h("div", { class: "footnote", style: { fontWeight: "600" }, text: c.heading }) : null
+    c.heading ? h("div", { class: "footnote", style: { fontWeight: "600" }, text: c.heading }) : null,
   );
 }
 
 export function resetAssistantState() {
-  Object.assign(state, { tab: "chat", mode: "academic", cid: "", question: "", searchQuery: "", loading: false, error: null, chatResult: null, searchResult: null });
+  Object.assign(state, {
+    tab: "chat", mode: "simplified", cid: "", question: "", searchQuery: "",
+    loading: false, error: null, chatResult: null, searchResult: null,
+  });
 }
 
 export function localQuestionSearch(ctx, query, cid) {
   const out = [];
   for (const q of ctx.content.questions.values()) {
     if (cid && q.chapter !== cid) continue;
-    const hay = `${q.stem} ${q.options.join(" ")}`;
+    const hay = `${q.stem} ${q.options.join(" ")} ${q.heading ?? ""}`;
     if (matches(hay, query)) {
       const ch = ctx.content.chapterInfo(q.chapter);
       out.push({
@@ -83,7 +84,7 @@ export function assistantView(ctx, query) {
       }, { timeout: 120000 });
     } catch (e) {
       state.error = e.kind === "unauthorized"
-        ? "Autentifică-te în Setări › Cont pentru a folosi tutorele AI și căutarea pe server."
+        ? "Conectează-te din Setări › Cont ca să folosești UAsk AI."
         : e.message;
     } finally {
       state.loading = false;
@@ -98,20 +99,23 @@ export function assistantView(ctx, query) {
     state.error = null;
     draw();
     try {
-      const qs = new URLSearchParams({ q, limit: "15" });
+      const qs = new URLSearchParams({ q, limit: "20" });
       if (state.cid) qs.set("cid", state.cid);
-      state.searchResult = await api("GET", `/api/search?${qs.toString()}`);
-    } catch (e) {
-      // Offline / unauthenticated fallback: search local bank questions
+      const res = await api("GET", `/api/search?${qs.toString()}`);
+      // If BM25 misses exact short substrings (e.g. units/acronyms), supplement with instant local matches
+      if (!res.questions?.length) {
+        const localQs = localQuestionSearch(ctx, q, state.cid);
+        if (localQs.length) res.questions = localQs;
+      }
+      state.searchResult = res;
+    } catch {
+      // Seamless local search when offline
       state.searchResult = {
         query: q,
         paragraphs: [],
         questions: localQuestionSearch(ctx, q, state.cid),
         offlineFallback: true,
       };
-      if (e.kind === "unauthorized") {
-        state.error = "Neautentificat: afișez doar rezultatele din grilele locale. Autentifică-te în Setări › Cont pentru căutarea completă în manuale și tabele.";
-      }
     } finally {
       state.loading = false;
       draw();
@@ -126,58 +130,62 @@ export function assistantView(ctx, query) {
         value: state.cid,
         on: { change: (e) => { state.cid = e.target.value; } },
       },
-      h("option", { value: "", text: "Toate capitolele (Kumar, Lawrence, Sinopsis)" }),
-      ctx.content.chapters.map((c) => h("option", { value: c.id, text: `${c.book} · ${c.title}` }))
+      h("option", { value: "", text: "Toate capitolele" }),
+      ctx.content.chapters.map((c) => h("option", { value: c.id, text: `${c.book} · ${c.title}` })),
     );
   }
 
   function draw() {
     clear(body);
 
-    // Mode switcher: AI Chat vs Global Search
-    const switcher = h(
-      "div",
-      { class: "row", style: { gap: "8px" } },
-      button("Întreabă AI", () => { state.tab = "chat"; state.error = null; draw(); }, { kind: state.tab === "chat" ? "primary" : "secondary" }),
-      button("Căutare în manuale", () => { state.tab = "search"; state.error = null; draw(); }, { kind: state.tab === "search" ? "primary" : "secondary" })
+    body.appendChild(
+      segmented(
+        [{ value: "chat", label: "Întreabă AI" }, { value: "search", label: "Căutare rapidă" }],
+        state.tab,
+        (v) => { state.tab = v; state.error = null; draw(); },
+        "Mod asistent",
+      ),
     );
-    body.appendChild(switcher);
 
     if (state.tab === "chat") {
       const input = h("textarea", {
         rows: 3,
-        placeholder: "Ex.: Care sunt criteriile de severitate și tratamentul de primă intenție în pancreatita acută?",
+        placeholder: "Ex.: Criterii de severitate în pancreatita acută?",
         value: state.question,
         on: {
           input: (e) => { state.question = e.target.value; },
           keydown: (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") runChat(); },
         },
       });
-      const styleToggle = h(
+      const controls = h(
         "div",
         { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
-        button("Academic", () => { state.mode = "academic"; draw(); }, { kind: state.mode === "academic" ? "primary" : "secondary", small: true }),
-        button("Simplificat", () => { state.mode = "simplified"; draw(); }, { kind: state.mode === "simplified" ? "primary" : "secondary", small: true }),
+        segmented(
+          [{ value: "simplified", label: "Pe scurt" }, { value: "academic", label: "Academic" }],
+          state.mode,
+          (v) => { state.mode = v; draw(); },
+          "Stil răspuns",
+        ),
         h("span", { class: "spacer" }),
-        button(state.loading ? "Se caută…" : "Întreabă", runChat, { disabled: state.loading })
+        button(state.loading ? "Se caută…" : "Întreabă", runChat, { small: true, disabled: state.loading }),
       );
 
       body.appendChild(
         surface(
           { class: "stack", style: { gap: "10px" } },
-          h("div", { class: "footnote", text: "Răspuns strict din bibliografia oficială (paragrafe + tabele/figuri VLM), cu citări exacte [1]–[5]." }),
+          h("div", { class: "footnote", text: "Răspunde direct din tematica oficială și indică pagina din manual." }),
           chapterPicker(),
           input,
-          styleToggle
-        )
+          controls,
+        ),
       );
 
       if (state.error) {
         body.appendChild(surface({ class: "stack", style: { gap: "8px" } },
           h("div", { class: "footnote", style: { color: "var(--terracotta)" }, text: state.error }),
-          !ctx.community.signedIn ? h("a", { href: "#/cont", class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Mergi la Setări › Cont" }) : null));
+          !ctx.community.signedIn ? h("a", { href: "#/cont", class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Conectează-te →" }) : null));
       }
-      if (state.loading) body.appendChild(spinner());
+      if (state.loading) body.appendChild(loadingTip("UAsk AI caută în bibliografia oficială…"));
 
       if (state.chatResult && !state.loading) {
         const r = state.chatResult;
@@ -185,62 +193,72 @@ export function assistantView(ctx, query) {
           surface(
             { class: "stack", style: { gap: "10px" } },
             h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
-              aiBadge(r.generator === "extractive" ? "Extractiv (BM25)" : r.generator),
-              pill(r.mode === "simplified" ? "Simplificat" : "Academic", { tint: "var(--text-2)" })),
+              aiBadge(r.generator === "extractive" ? "Referințe din manual" : r.generator),
+              pill(r.mode === "simplified" ? "Pe scurt" : "Academic", { tint: "var(--text-2)" })),
             r.warning ? h("div", { class: "footnote", style: { color: "var(--terracotta)" }, text: r.warning }) : null,
-            ...r.answer.split(/\n{2,}/).map((p) => h("p", { class: "reading", style: { margin: 0 }, text: p }))
-          )
+            ...r.answer.split(/\n{2,}/).map((p) => h("p", { class: "reading", style: { margin: 0 }, text: p })),
+          ),
         );
         if (r.citations?.length) {
-          body.appendChild(sectionTitle("Surse citate", String(r.citations.length)));
+          body.appendChild(sectionTitle("Pagini citate", String(r.citations.length)));
           for (const c of r.citations) body.appendChild(citationCard(ctx, c));
         }
       }
     } else {
       const input = h("input", {
         type: "search",
-        placeholder: "Caută un termen, medicament, scor sau valoare prag…",
+        "data-testid": "search-input",
+        placeholder: "Caută termen, medicament, scor sau prag (ex. qSOFA, HbA1c)…",
         value: state.searchQuery,
         on: {
           input: (e) => { state.searchQuery = e.target.value; },
-          keydown: (e) => { if (e.key === "Enter") runSearch(); },
+          keydown: (e) => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } },
         },
       });
-      body.appendChild(
-        surface(
-          { class: "stack", style: { gap: "10px" } },
-          chapterPicker(),
-          h("div", { class: "row", style: { gap: "8px" } },
-            h("div", { style: { flex: "1" } }, input),
-            button(state.loading ? "Caut…" : "Caută", runSearch, { disabled: state.loading }))
-        )
+      const searchForm = h(
+        "form",
+        { class: "stack", style: { gap: "10px" }, on: { submit: (e) => { e.preventDefault(); runSearch(); } } },
+        chapterPicker(),
+        h("div", { class: "row", style: { gap: "8px" } },
+          h("div", { style: { flex: "1", minWidth: "0" } }, input),
+          h("button", { type: "submit", class: "btn primary small", "data-testid": "search-submit", disabled: state.loading, text: state.loading ? "Caut…" : "Caută" })),
+        h("div", { class: "uask-chips" }, ["qSOFA", "HbA1c", "FEVS", "CURB-65", "Light"].map((term) =>
+          h("button", {
+            type: "button", class: "chip-btn", text: term,
+            on: { click: () => { state.searchQuery = term; runSearch(); } },
+          }))),
       );
+      body.appendChild(surface({}, searchForm));
 
       if (state.error) {
         body.appendChild(surface({}, h("div", { class: "footnote", style: { color: "var(--terracotta)" }, text: state.error })));
       }
-      if (state.loading) body.appendChild(spinner());
+      if (state.loading) body.appendChild(loadingTip("Căutăm în manuale și în cele 12.310 grile…"));
 
       if (state.searchResult && !state.loading) {
         const sr = state.searchResult;
         if (!sr.paragraphs.length && !sr.questions.length) {
-          body.appendChild(emptyState("search", "Niciun rezultat", "Încearcă un termen mai scurt sau elimină filtrul de capitol."));
+          body.appendChild(emptyState("search", "Niciun rezultat", "Încearcă un termen mai scurt sau caută în toate capitolele."));
         }
         if (sr.paragraphs.length) {
-          body.appendChild(sectionTitle("Pasaje & Tabele din manuale", String(sr.paragraphs.length)));
+          body.appendChild(sectionTitle("Secțiuni din manuale", String(sr.paragraphs.length)));
           sr.paragraphs.forEach((p, idx) => body.appendChild(citationCard(ctx, { ...p, n: idx + 1 })));
         }
         if (sr.questions.length) {
-          body.appendChild(sectionTitle("Grile potrivite", String(sr.questions.length)));
+          body.appendChild(sectionTitle("Grile găsite", String(sr.questions.length)));
           for (const q of sr.questions) {
+            const rec = ctx.record(q.qid);
             body.appendChild(
-              surface(
-                { class: "stack", style: { gap: "4px" } },
-                h("div", { class: "row", style: { gap: "6px" } },
-                  pill(q.type),
+              h("button", {
+                type: "button",
+                class: "surface stack",
+                style: { gap: "4px", textAlign: "left", width: "100%", cursor: rec ? "pointer" : "default" },
+                on: rec ? { click: () => openReview(ctx, 1, 1, rec, { qid: rec.id, perm: [0, 1, 2, 3, 4] }, null, { preview: true }) } : {},
+              },
+                h("div", { class: "row", style: { gap: "6px", flexWrap: "wrap" } },
+                  pill(q.type, { tint: q.type === "CS" ? "var(--accent)" : "var(--terracotta)" }),
                   h("span", { class: "footnote", text: `${q.book} · ${q.chapter}${q.page ? `, p. ${q.page}` : ""}` })),
-                h("div", { style: { fontWeight: "500" }, text: q.question })
-              )
+                h("div", { style: { fontWeight: "500" }, text: q.question })),
             );
           }
         }
@@ -249,5 +267,5 @@ export function assistantView(ctx, query) {
   }
 
   draw();
-  return { title: "Întreabă AI & Căutare", large: true, tab: "studiu", el: body };
+  return { title: "UAsk AI & Căutare", large: true, tab: "studiu", el: body };
 }
