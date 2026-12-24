@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-and-web:
     name: Backend (Pytest) + Web (Node)
@@ -33,25 +37,65 @@ jobs:
   ios:
     name: iOS Unit Tests & Release Build
     runs-on: macos-15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Select newest available Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          LATEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$LATEST" ]; then
+            sudo xcode-select -s "$LATEST"
+          fi
+          xcodebuild -version
+          swift --version
       - name: Verify Xcode project is reproducible
         run: python3 ios/tools/generate_project.py
       - name: Run iOS unit tests on Simulator
         run: |
-          SIM=$(xcrun simctl list devices available iPhone | grep -Eo '[0-9A-F-]{36}' | head -n 1)
-          xcodebuild test \
+          set -o pipefail
+          SIM=$(python3 - <<'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"]))
+          best = None
+          for rt, devs in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in rt:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      best = d["udid"]
+                      print(f"Selected simulator: {d['name']} ({rt}) {best}", file=sys.stderr)
+                      break
+              if best:
+                  break
+          if not best:
+              sys.exit("No available iPhone simulator found")
+          print(best)
+          PY
+          )
+          if ! xcodebuild test \
             -project ios/GenMed.xcodeproj \
             -scheme GenMed \
             -destination "platform=iOS Simulator,id=${SIM}" \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath "${RUNNER_TEMP:-build}/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/xcodebuild-test.log; then
+            ERR=$(grep -E '(error:|fatal error:|failed|TEST FAILED|BUILD FAILED|Unable to find a destination)' /tmp/xcodebuild-test.log | tail -n 15 | tr '\n' ' ')
+            echo "::error::xcodebuild test failed: ${ERR}"
+            tail -n 60 /tmp/xcodebuild-test.log
+            exit 1
+          fi
       - name: Build iOS Release (generic simulator)
         run: |
-          xcodebuild build \
+          set -o pipefail
+          if ! xcodebuild build \
             -project ios/GenMed.xcodeproj \
             -scheme GenMed \
             -configuration Release \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath "${RUNNER_TEMP:-build}/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/xcodebuild-release.log; then
+            ERR=$(grep -E '(error:|fatal error:|BUILD FAILED)' /tmp/xcodebuild-release.log | tail -n 15 | tr '\n' ' ')
+            echo "::error::xcodebuild Release build failed: ${ERR}"
+            tail -n 60 /tmp/xcodebuild-release.log
+            exit 1
+          fi

@@ -22,13 +22,14 @@ I = {k: f"6E{n:022X}" for n, k in enumerate(KEYS, start=1)}
 
 def project_config(name):
     debug = name == "Debug"
+    debug_fmt = "dwarf" if debug else '"dwarf-with-dsym"'
     lines = [
         "ALWAYS_SEARCH_USER_PATHS = NO;",
         "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;",
         "CLANG_ENABLE_MODULES = YES;",
         "CLANG_ENABLE_OBJC_ARC = YES;",
         "COPY_PHASE_STRIP = NO;",
-        f"DEBUG_INFORMATION_FORMAT = {'dwarf' if debug else '\"dwarf-with-dsym\"'};",
+        f"DEBUG_INFORMATION_FORMAT = {debug_fmt};",
         "ENABLE_STRICT_OBJC_MSGSEND = YES;",
         "ENABLE_USER_SCRIPT_SANDBOXING = YES;",
         "ENABLE_TESTABILITY = YES;" if debug else "ENABLE_NS_ASSERTIONS = NO;",
