@@ -38,8 +38,8 @@ export function settingsView(ctx) {
         cell({ href: "#/confidentialitate", iconName: "hand", title: "Confidențialitate" }),
       ]),
       group("Evaluare la active recall", [
-        line("checkCircle", "Verificarea offline pe termeni cheie rulează mereu în browser.", false),
-        community.signedIn ? (ai?.available ? line("server", `Evaluare semantică AI activă (${ai.model ?? "vLLM"}).`, false) : line("server", "Serverul nu are un model AI pornit.")) : null,
+        line("checkCircle", "Verificarea offline pe cuvinte cheie funcționează mereu în browser.", false),
+        community.signedIn ? (ai?.available ? line("server", `Verificare AI pe server activă (${ai.model ?? "vLLM"}).`, false) : line("server", "Nu există un model AI pornit pe server.")) : null,
       ]),
       group("Datele mele", cell({ href: "#/date", iconName: "drive", title: "Copie de siguranță și ștergere" })),
       group("Diagnostic", cell({ href: "#/diagnostic", iconName: "stethoscope", title: "Jurnal și erori" })),

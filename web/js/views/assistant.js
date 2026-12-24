@@ -185,7 +185,7 @@ export function assistantView(ctx, query) {
           h("div", { class: "footnote", style: { color: "var(--terracotta)" }, text: state.error }),
           !ctx.community.signedIn ? h("a", { href: "#/cont", class: "footnote", style: { color: "var(--accent)", fontWeight: "600" }, text: "Conectează-te →" }) : null));
       }
-      if (state.loading) body.appendChild(loadingTip("UAsk AI caută în bibliografia oficială…"));
+      if (state.loading) body.appendChild(loadingTip("UAsk AI caută în manuale…"));
 
       if (state.chatResult && !state.loading) {
         const r = state.chatResult;
@@ -193,7 +193,7 @@ export function assistantView(ctx, query) {
           surface(
             { class: "stack", style: { gap: "10px" } },
             h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
-              aiBadge(r.generator === "extractive" ? "Referințe din manual" : r.generator),
+              aiBadge(r.generator === "extractive" ? "Referințe" : r.generator),
               pill(r.mode === "simplified" ? "Pe scurt" : "Academic", { tint: "var(--text-2)" })),
             r.warning ? h("div", { class: "footnote", style: { color: "var(--terracotta)" }, text: r.warning }) : null,
             ...r.answer.split(/\n{2,}/).map((p) => h("p", { class: "reading", style: { margin: 0 }, text: p })),

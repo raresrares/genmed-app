@@ -1,4 +1,4 @@
-// "Cifre, Doze & Tabele" Speed Trainer — powered by VLM-extracted tables in content-cutoffs.json.
+// "Cifre, Doze & Tabele" Speed Trainer, powered by VLM-extracted tables in content-cutoffs.json.
 import { h, clear, surface, pill, button, select, emptyState, haptic } from "../ui.js";
 import { openCardEditor } from "./editors.js";
 

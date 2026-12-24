@@ -10,7 +10,7 @@ export const DISCLAIMER_VERSION = 1;
 const DISCLAIMER = [
   ["Scop exclusiv educațional", "crossCase", "genMed te ajută să te pregătești pentru examenul de rezidențiat. Nu oferă sfaturi medicale, diagnostic sau tratament și nu înlocuiește judecata clinică."],
   ["Nu folosi aplicația pentru decizii medicale", "warning", "Pentru orice problemă de sănătate, a ta sau a unui pacient, consultă un medic calificat. În caz de urgență sună la 112."],
-  ["Conținut generat automat", "sparkles", "Grilele, explicațiile, rezumatele și hărțile mentale au fost scrise de modele de inteligență artificială pornind de la manualele din bibliografie și pot conține erori. Fiecare grilă indică pasajul din manual pe care se bazează: verifică întotdeauna în manual."],
+  ["Conținut generat cu AI", "sparkles", "Grilele, explicațiile, sintezele și mindmap-urile sunt generate cu AI pornind de la manualele din bibliografie și pot avea erori. Verifică detaliile importante direct în manual, la pagina indicată."],
   ["Datele tale rămân în browser", "lock", "Progresul, notițele și flashcardurile sunt salvate doar în acest browser, pe acest dispozitiv. Nu colectăm date de sănătate și nu folosim urmărire publicitară."],
 ];
 
@@ -38,7 +38,7 @@ const PRIVACY = [
   ["Ce se păstrează în browser", "Testele, răspunsurile, notițele, flashcardurile, grilele tale și încercările de active recall sunt salvate local, în baza de date a browserului (IndexedDB). Le poți exporta sau șterge oricând din Setări › Datele mele. Dacă ștergi datele de navigare ale acestui site, se șterg și ele."],
   ["Ce primește serverul", "Pagina, grilele și capitolele sunt descărcate de pe serverul genMed de la care ai deschis aplicația. Progresul tău nu îi este trimis."],
   ["Comunitatea (opțional)", "Doar dacă îți creezi un cont pe acest server și marchezi o grilă ca „partajată”, acea grilă și numele tău de utilizator îi sunt trimise, ca să le vadă ceilalți studenți. Grilele private nu părăsesc browserul. Parola nu este salvată în browser; sesiunea este păstrată într-un cookie pe care scripturile paginii nu îl pot citi."],
-  ["Evaluarea AI", "Evaluarea automată rulează integral în browser. Dacă alegi evaluarea pe server, răspunsul tău la active recall este trimis serverului, care îl păstrează în istoricul contului tău."],
+  ["Evaluarea AI", "Verificarea pe cuvinte cheie rulează local în browser. Dacă alegi verificarea cu AI pe server, răspunsul tău la active recall este trimis serverului."],
   ["Diagnostic", "Jurnalul aplicației rămâne în browser. Îl trimiți doar dacă alegi tu să îl descarci din Setări › Diagnostic și să îl partajezi."],
   ["Nu introduce date despre pacienți", "Nu scrie în notițe sau grile informații care pot identifica un pacient."],
 ];
@@ -52,7 +52,7 @@ export const privacyView = () => ({
       h("div", { class: "row", style: { gap: "12px", flexWrap: "wrap" } },
         h("a", { href: "/termeni", target: "_blank", rel: "noopener", text: "Termeni și condiții (OUG 34/2014)" }),
         h("a", { href: "/confidentialitate", target: "_blank", rel: "noopener", text: "Politica GDPR completă" }),
-        h("a", { href: "https://anpc.ro/ce-este-sal/", target: "_blank", rel: "noopener", text: "ANPC — SAL" }),
+        h("a", { href: "https://anpc.ro/ce-este-sal/", target: "_blank", rel: "noopener", text: "ANPC · SAL" }),
         h("a", { href: "https://ec.europa.eu/consumers/odr", target: "_blank", rel: "noopener", text: "Soluționarea Online a Litigiilor (SOL)" })))),
 });
 
@@ -65,12 +65,12 @@ export function sourcesView(ctx) {
   return {
     title: "Referințe și surse", large: true, tab: "studiu",
     el: h("div", {},
-      surface({}, h("p", { style: { margin: 0 }, text: "genMed este un instrument original de antrenament aliniat la tematica oficială a examenului de Rezidențiat (Editura Hipocrate, 2021) și la Erata Ministerului Sănătății. Aplicația nu reproduce textul manualelor — fiecare grilă și card de concept indică pagina exactă din manualul tipărit pentru studiu cu cartea pe birou." })),
+      surface({}, h("p", { style: { margin: 0 }, text: "genMed este un instrument de antrenament aliniat la tematica oficială de Rezidențiat (Editura Hipocrate, 2021) și la Erata Ministerului Sănătății. Aplicația nu reproduce textul manualelor: fiecare grilă și card indică pagina exactă din cartea tipărită." })),
       group("Bibliografie oficială (doar referințe de pagină)", content.books.map((b) => cell({ href: `#/carte/${b.id}`, title: b.title, subtitle: `${b.field} · ${count(content.chaptersInBook(b.id).length, "capitol", "capitole")}` })),
         "Paginile indicate sunt numerele reale de pagină din edițiile tipărite incluse în tematica oficială a Ministerului Sănătății."),
       group("Metodologie și verificare", [
-        info("Grile & Analiză pe variante", `Grile originale CS/CM și integrative create din tematica oficială (${index.questionModel ?? "validare duală"}), cu obiective de 10 secunde, indicii clinice și trimitere la pagina din manual.`),
-        info("Concepte, Sinteze & Tabele", `Sinteze originale, carduri de concept, praguri numerice și fraze clinice de completat — fără reproducerea textului protejat al cărților.`),
+        info("Grile & Analiză pe variante", `Grile originale CS/CM și integrative din tematica oficială (${index.questionModel ?? "validare duală"}), cu rezumat scurt, indicii și pagina din manual.`),
+        info("Concepte, Sinteze & Tabele", `Sinteze, carduri de concept, praguri numerice și completări de fraze, fără textul protejat al cărților.`),
         info("Erata MS & Raportare rapidă", `Aliniere: ${index.erataVersion ?? "MS-2026"}. Orice grilă suspectă poate fi raportată într-un click direct din ecranul de corectură.`),
       ]),
       group("Versiunea conținutului", [

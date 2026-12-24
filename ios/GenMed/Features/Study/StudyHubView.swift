@@ -197,7 +197,7 @@ struct ChapterSummaryView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(info.title).font(.rounded(.title2, weight: .bold))
                     HStack(spacing: 8) {
-                        Button(highYieldOnly ? "Mod High-Yield: ACTIV" : "Mod High-Yield (AMBOSS)") {
+                        Button(highYieldOnly ? "High-Yield: ACTIV" : "Doar High-Yield") {
                             withAnimation { highYieldOnly.toggle() }
                         }
                         .buttonStyle(.bordered)
@@ -286,7 +286,7 @@ struct ChapterSummaryView: View {
         let existingBacks = Set(deck.cards.map(\.back))
         if let kps = body.summary?.keyPoints {
             for (i, pt) in kps.enumerated() where !existingBacks.contains(pt) {
-                let c = Card(front: "\(info.title) — Punct cheie #\(i + 1)", back: pt, chapterID: chapterID, pid: nil, page: info.pageFrom)
+                let c = Card(front: "\(info.title): Punct cheie #\(i + 1)", back: pt, chapterID: chapterID, pid: nil, page: info.pageFrom)
                 c.deck = deck
                 context.insert(c)
             }
@@ -294,7 +294,7 @@ struct ChapterSummaryView: View {
         for sec in body.sections where !sec.points.isEmpty {
             let back = sec.points.map { "• \($0)" }.joined(separator: "\n")
             if !existingBacks.contains(back) {
-                let c = Card(front: "\(info.title) · \(sec.heading) — ce trebuie reținut?", back: back, chapterID: chapterID, pid: nil, page: info.pageFrom)
+                let c = Card(front: "\(info.title) · \(sec.heading): ce trebuie reținut?", back: back, chapterID: chapterID, pid: nil, page: info.pageFrom)
                 c.deck = deck
                 context.insert(c)
             }
@@ -304,7 +304,7 @@ struct ChapterSummaryView: View {
     }
 }
 
-/// Book-Companion Mode ("Cu cartea pe birou"): ZERO copyrighted textbook prose — gives real-page drills, highlight tips & concepts.
+/// Book-Companion Mode ("Cu cartea pe birou"): zero copyrighted textbook prose; gives real-page drills, highlight tips & concepts.
 struct BookCompanionView: View {
     let chapterID: String
     @State var pageFrom: Int
@@ -541,7 +541,7 @@ struct AssistantView: View {
 
                 if tab == 0 {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Răspuns strict din bibliografia oficială, cu referință exactă de pagină (fără text copiat din manual).")
+                        Text("Răspuns din bibliografia oficială, cu pagina exactă din manual.")
                             .font(.footnote).foregroundStyle(Theme.textSecondary)
                         TextField("Ex.: Care sunt criteriile de severitate în pancreatita acută?", text: $question, axis: .vertical)
                             .lineLimit(3...6)
@@ -561,7 +561,7 @@ struct AssistantView: View {
                     .surface()
 
                     if let error { Text(error).font(.footnote).foregroundStyle(Theme.terracotta).surface() }
-                    if loading { LoadingTipView(message: "UAsk AI caută în bibliografia oficială…") }
+                    if loading { LoadingTipView(message: "UAsk AI caută în manuale…") }
 
                     if let r = chatResponse, !loading {
                         VStack(alignment: .leading, spacing: 10) {
@@ -575,7 +575,7 @@ struct AssistantView: View {
                                 Divider()
                                 Text("Surse citate (manual tipărit)").font(.rounded(.subheadline))
                                 ForEach(r.citations, id: \.n) { c in
-                                    Text("[\(c.n)] \(c.book) · \(c.chapter)" + (c.page.map { ", p. \($0)" } ?? "") + (c.heading.map { " — \($0)" } ?? ""))
+                                    Text("[\(c.n)] \(c.book) · \(c.chapter)" + (c.page.map { ", p. \($0)" } ?? "") + (c.heading.map { " · \($0)" } ?? ""))
                                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                                 }
                             }

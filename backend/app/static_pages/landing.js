@@ -30,11 +30,11 @@
   // 3. Interactive Rezidențiat CM sample question
   const CORRECT = new Set(["A", "C", "D"]);
   const RATIONALES = {
-    A: "Corect — FR ≥ 22/min este unul dintre cele 3 criterii clinice qSOFA la patul bolnavului.",
-    B: "Fals — pragul qSOFA pentru hipotensiune este TAS ≤ 100 mmHg, nu ≤ 120 mmHg.",
-    C: "Corect — alterarea statusului mental (scor Glasgow < 15) completează triada qSOFA.",
-    D: "Corect — TAS ≤ 100 mmHg este criteriul hemodinamic al scorului qSOFA (Sepsis-3).",
-    E: "Fals — lactatul seric nu intră în scorul rapid qSOFA (intră în definiția șocului septic > 2 mmol/L).",
+    A: "Corect: FR ≥ 22/min este unul dintre cele 3 criterii qSOFA.",
+    B: "Fals: pragul qSOFA pentru hipotensiune este TAS ≤ 100 mmHg, nu ≤ 120 mmHg.",
+    C: "Corect: alterarea statusului mental (Glasgow < 15) face parte din qSOFA.",
+    D: "Corect: TAS ≤ 100 mmHg este criteriul de tensiune din qSOFA (Sepsis-3).",
+    E: "Fals: lactatul seric nu intră în qSOFA (intră la șoc septic > 2 mmol/L).",
   };
   const LETTERS = ["A", "B", "C", "D", "E"];
   const selected = new Set();
@@ -81,7 +81,7 @@
 
       const head = document.createElement("strong");
       head.textContent = exact
-        ? `Punctaj oficial CM: 5 / 5 puncte — Răspuns complet corect! (A, C, D)`
+        ? `Punctaj oficial CM: 5 / 5 puncte. Răspuns complet corect (A, C, D).`
         : !validCM
           ? `Punctaj oficial CM: 0 / 5 puncte (la CM se bifează 2–4 variante; corect: A, C, D)`
           : `Punctaj oficial CM: ${pts} / 5 puncte (variante corecte: A, C, D)`;
@@ -89,7 +89,7 @@
 
       const ref = document.createElement("div");
       ref.className = "fs13 mt6 muted";
-      ref.textContent = "Referință manual tipărit: Kumar & Clark — Cap. 8 Sepsis, p. 199 (criterii Sepsis-3 / qSOFA).";
+      ref.textContent = "Din manual: Kumar & Clark, Cap. 8 Sepsis, p. 199 (criterii Sepsis-3 / qSOFA).";
       resultBox.appendChild(ref);
 
       const ul = document.createElement("ul");

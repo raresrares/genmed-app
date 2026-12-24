@@ -159,7 +159,7 @@ export function runnerView(ctx, testID) {
       const toolsRow = !shown && test.mode !== "exam" ? h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
         r.hint ? h("button", {
           type: "button", class: "chip-btn", "data-testid": "runner-hint",
-          text: isHintOpen ? "Ascunde indiciu" : "Indiciu (AMBOSS)",
+          text: isHintOpen ? "Ascunde indiciu" : "Indiciu",
           on: { click: () => { isHintOpen ? hintShown.delete(item().qid) : hintShown.add(item().qid); draw(); } },
         }) : null,
         h("button", {
@@ -175,7 +175,7 @@ export function runnerView(ctx, testID) {
         h("div", { class: "stack", style: { gap: "8px" } }, LETTERS.map((L, i) =>
           optionRow(L, options[i], shown ? { correct: correct.has(L), marked: selection.has(L) } : selection.has(L) ? "selected" : "idle",
             r.correct.length > 1, () => toggle(L), { struck: struck.has(L), onToggleStrike: () => toggleStrike(L), highlightTraps }))),
-        !shown ? h("div", { class: "footnote", text: (r.correct.length === 1 ? "Alege un singur răspuns." : "Alege între 2 și 4 răspunsuri.") + " Apasă „—” sau click dreapta ca să tai o variantă." }) : null,
+        !shown ? h("div", { class: "footnote", text: (r.correct.length === 1 ? "Alege un singur răspuns." : "Alege între 2 și 4 răspunsuri.") + " Apasă „×” sau click dreapta ca să tai o variantă." }) : null,
         shown ? explanationPanel(ctx, r, options, rationales, [...correct].sort(), answer() ? { exact: answer().exact, points: answer().points, maxPoints: answer().maxPoints } : null) : null,
       ]);
     }

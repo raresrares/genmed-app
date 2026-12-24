@@ -7,7 +7,7 @@ struct SourcesView: View {
     var body: some View {
         List {
             Section {
-                Text("genMed este un instrument original de antrenament aliniat la tematica oficială a examenului de Rezidențiat (Editura Hipocrate, 2021) și la Erata Ministerului Sănătății. Aplicația nu reproduce textul manualelor — fiecare grilă și card de concept indică pagina exactă din manualul tipărit.")
+                Text("genMed este un instrument de antrenament aliniat la tematica oficială de Rezidențiat (Editura Hipocrate, 2021) și la Erata Ministerului Sănătății. Aplicația nu reproduce textul manualelor: fiecare grilă și card indică pagina exactă din cartea tipărită.")
                     .font(.callout)
             }
             Section("Bibliografie oficială (doar referințe de pagină)") {
@@ -24,8 +24,8 @@ struct SourcesView: View {
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
             Section("Metodologie și verificare") {
-                info("Grile & Analiză pe variante", "Grile originale CS/CM și integrative create din tematica oficială (\(content.index?.questionModel ?? "validare duală")), cu obiective de 10 secunde, indicii clinice și trimitere la pagina din manual.")
-                info("Concepte, Sinteze & Tabele", "Sinteze originale, carduri de concept, praguri numerice și fraze clinice de completat — fără reproducerea textului protejat al cărților.")
+                info("Grile & Analiză pe variante", "Grile originale CS/CM și integrative din tematica oficială (\(content.index?.questionModel ?? "validare duală")), cu rezumat scurt, indicii și pagina din manual.")
+                info("Concepte, Sinteze & Tabele", "Sinteze, carduri de concept, praguri numerice și completări de fraze, fără textul protejat al cărților.")
                 info("Erata MS & Raportare rapidă", "Aliniere: \(content.index?.erataVersion ?? "MS-2026"). Orice grilă suspectă poate fi raportată într-un tap direct din ecranul de corectură.")
             }
             Section("Versiunea conținutului") {
@@ -58,7 +58,7 @@ struct PrivacyPolicyView: View {
                 section("Pe scurt", "genMed nu colectează date personale de sănătate (PHI), nu are reclame, nu folosește instrumente de analiză sau urmărire de la terți și nu vinde date.")
                 section("Ce se păstrează pe dispozitiv", "Testele, răspunsurile, notițele, flashcardurile, grilele tale și încercările de active recall sunt salvate local, în baza de date a aplicației. Le poți exporta sau șterge oricând din Setări › Datele mele.")
                 section("Comunitatea (opțional)", "Doar dacă îți creezi un cont pe un server al comunității și marchezi o grilă ca „partajată”, acea grilă și numele tău de utilizator sunt trimise serverului ales de tine, ca să le vadă ceilalți studenți. Grilele private nu părăsesc dispozitivul. Parola nu este salvată; sesiunea este păstrată în Keychain.")
-                section("Evaluarea AI", "Evaluarea automată și cea cu modelul Apple de pe dispozitiv rulează integral pe dispozitiv. Dacă alegi evaluarea pe server, răspunsul tău la active recall este trimis serverului comunității la care ești conectat.")
+                section("Evaluarea AI", "Verificarea pe cuvinte cheie și cea cu modelul Apple rulează local pe dispozitiv. Dacă alegi AI pe server, răspunsul tău la active recall este trimis serverului.")
                 section("Diagnostic", "Rapoartele de erori (MetricKit) și jurnalul aplicației rămân pe dispozitiv. Le trimiți doar dacă alegi tu să le partajezi din Setări › Diagnostic.")
                 section("Nu introduce date despre pacienți", "Nu scrie în notițe sau grile informații care pot identifica un pacient.")
             }

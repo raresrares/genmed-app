@@ -147,11 +147,11 @@ export async function summaryView(ctx, id) {
     const existing = new Set(ctx.data.all("cards").filter((c) => c.deckId === deck.id).map((c) => c.back));
     const pairs = [];
     if (s?.keyPoints?.length) {
-      s.keyPoints.forEach((pt, idx) => pairs.push([`${info.title} — Punct cheie #${idx + 1}`, pt]));
+      s.keyPoints.forEach((pt, idx) => pairs.push([`${info.title}: Punct cheie #${idx + 1}`, pt]));
     }
     for (const sec of body.sections || []) {
       if (sec.points?.length) {
-        pairs.push([`${info.title} · ${sec.heading} — ce trebuie reținut?`, sec.points.map((p) => `• ${p}`).join("\n")]);
+        pairs.push([`${info.title} · ${sec.heading}: ce trebuie reținut?`, sec.points.map((p) => `• ${p}`).join("\n")]);
       }
     }
     for (const [front, back] of pairs) {
@@ -172,7 +172,7 @@ export async function summaryView(ctx, id) {
     el: h("div", { class: "stack" },
       h("h1", { class: "largetitle", style: { fontSize: "26px" }, text: info.title }),
       h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
-        button(highYieldOnly ? "Mod High-Yield: ACTIV" : "Mod High-Yield (AMBOSS)", () => { highYieldOnly = !highYieldOnly; ctx.refresh(); },
+        button(highYieldOnly ? "High-Yield: ACTIV" : "Doar High-Yield", () => { highYieldOnly = !highYieldOnly; ctx.refresh(); },
           { kind: highYieldOnly ? "primary" : "secondary", small: true }),
         hasDeckMaterial ? button("Generează flashcarduri", generateDeck, { kind: "secondary", small: true }) : null),
       s ? surface({ class: "stack", style: { gap: "12px" } },
@@ -199,7 +199,7 @@ export async function summaryView(ctx, id) {
   };
 }
 
-/** Book-Companion Mode ("Cu cartea pe birou"): zero copyrighted book text — gives real-page drills, yield & highlight tips! */
+/** Book-Companion Mode ("Cu cartea pe birou"): zero copyrighted book text; gives real-page drills, yield & highlight tips. */
 export async function companionView(ctx, id, query) {
   const { content } = ctx;
   const info = content.chapterInfo(id);

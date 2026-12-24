@@ -84,7 +84,7 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
 
     if (step === 1) {
       wrap.append(
-        h("p", { class: "footnote", style: { margin: 0 }, text: "Personalizăm ecranul Acasă pentru etapa ta — toate celelalte funcții rămân accesibile din tab-uri." }),
+        h("p", { class: "footnote", style: { margin: 0 }, text: "Personalizăm ecranul Acasă pentru etapa ta. Restul funcțiilor rămân în tab-uri." }),
         ...STAGE_ORDER.map((id) => {
           const st = CANDIDATE_STAGES[id];
           const active = stage === id;
@@ -118,7 +118,7 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
       );
     } else if (step === 2) {
       wrap.append(
-        h("p", { class: "footnote", style: { margin: 0 }, text: `Pentru „${CANDIDATE_STAGES[stage].label}” recomandăm ${CANDIDATE_STAGES[stage].recommendedGoal} grile/zi, dar poți alege orice ritm sustenabil.` }),
+        h("p", { class: "footnote", style: { margin: 0 }, text: `Pentru „${CANDIDATE_STAGES[stage].label}” recomandăm ${CANDIDATE_STAGES[stage].recommendedGoal} grile/zi, dar poți alege alt ritm.` }),
         h("div", { class: "group" },
           numberCell("Obiectiv zilnic", dailyGoal, 10, 300, 10, (v) => { goalTouched = true; dailyGoal = v; draw(); }, { presets: GOAL_PRESETS, testid: "profile-goal" })),
         h("div", { class: "row", style: { gap: "10px" } },
@@ -127,7 +127,7 @@ function buildWizard(ctx, { onboarding = false, onDone }) {
       );
     } else {
       const statusText = () => (covered.size
-        ? `${count(covered.size, "capitol bifat", "capitole bifate")} — testele noi vor porni pre-filtrate pe ele.`
+        ? `${count(covered.size, "capitol bifat", "capitole bifate")}. Testele noi pornesc filtrate pe ele.`
         : "Opțional: bifează capitolele pe care le-ai citit deja. Dacă nu bifezi nimic, intră toate cele 39 de capitole.");
       const statusEl = h("p", { class: "footnote", style: { margin: 0, minHeight: "2.6em" }, text: statusText() });
       const searchInput = h("input", {

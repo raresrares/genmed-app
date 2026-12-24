@@ -80,15 +80,15 @@ class BM25Index:
 
 
 CHAT_STYLES = {
-    "academic": "Folosește limbaj medical riguros, exact ca în tematica de rezidențiat (valori prag, criterii, mecanisme).",
-    "simplified": "Explică clar, concis și structurat pe puncte, păstrând valorile exacte din tematică.",
+    "academic": "Folosește limbaj medical riguros, cu valorile prag și criteriile din tematică.",
+    "simplified": "Explică scurt, direct și pe puncte, păstrând valorile exacte din tematică.",
 }
 
 CHAT_PROMPT = """Ești UAsk, tutore AI pentru examenul de rezidențiat din România.
 Răspunde EXCLUSIV pe baza informațiilor din sursele de referință de mai jos (bibliografia oficială 2021 + Erata MS).
 {style_instr}
 Reguli obligatorii:
-- Reformulează ORIGINAL, concis și didactic — NU copia fraze întregi cuvânt cu cuvânt din manual.
+- Scrie simplu, concis și natural, fără linii lungi (em-dash). Nu copia fraze din manual.
 - Citează sursa după afirmațiile importante folosind [1], [2] etc.
 - Nu inventa valori care nu apar în surse. Răspunde în limba română.
 
@@ -103,7 +103,7 @@ Compară răspunsul lui cu ideile esențiale de mai jos și întoarce strict JSO
 - "ideas": listă de {{"idea": str, "status": "covered"|"partial"|"missing"}}
 - "errors": listă de afirmații din răspuns care contrazic medicina din tematică (goală dacă nu sunt)
 - "score": întreg 0..100
-- "feedback": 2-3 propoziții concise în română.
+- "feedback": 1-2 propoziții scurte și directe în română, fără linii lungi (em-dash).
 
 Idei esențiale:
 {ideas}
@@ -292,6 +292,7 @@ class RAGEngine:
             r.raise_for_status()
             raw = r.json()["choices"][0]["message"]["content"] or ""
         cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
+        cleaned = cleaned.replace(" \u2014 ", ", ").replace("\u2014", "-")
         label = f"vllm:{model}" if ep["name"] == "primary" else f"fallback:{model}"
         return cleaned, label
 
@@ -313,7 +314,7 @@ class RAGEngine:
     def chat(self, question: str, mode: str = "simplified", cid: str | None = None, k: int = 5, use_llm: bool = True) -> dict:
         self.load()
         hits = self.search_docs(question, cid=cid, limit=k)
-        # Legal-scrubbed citations: ONLY bibliographic pointers (book, chapter, printedPage, heading) — ZERO raw book prose!
+        # Legal-scrubbed citations: only bibliographic pointers (book, chapter, printedPage, heading), zero raw book prose.
         citations = [
             {
                 "n": i, "cid": d["cid"], "book": d["book"], "chapter": d["chapter"],
@@ -337,7 +338,7 @@ class RAGEngine:
         if self._endpoints() and use_llm:
             ctx_parts = []
             for i, d in enumerate(hits, 1):
-                src = f"{d['book']}, {d['chapter']}, p. {d['page']}" + (f" — {d['heading']}" if d["heading"] else "")
+                src = f"{d['book']}, {d['chapter']}, p. {d['page']}" + (f" · {d['heading']}" if d["heading"] else "")
                 ctx_parts.append(f"[{i}] ({src})\n{d['text'][:2200]}")
             payload = {
                 "temperature": 0,
@@ -366,7 +367,7 @@ class RAGEngine:
 
         lines = ["Secțiuni relevante identificate în bibliografia oficială:"]
         for c in citations:
-            head = f" — {c['heading']}" if c["heading"] else ""
+            head = f" · {c['heading']}" if c["heading"] else ""
             lines.append(f"[{c['n']}] {c['book']}, {c['chapter']}, p. {c['page']}{head}")
         return {
             "answer": "\n\n".join(lines), "citations": citations, "mode": mode,
@@ -389,7 +390,7 @@ class RAGEngine:
         score = round(100 * sum({"covered": 1.0, "partial": 0.5}.get(v["status"], 0.0) for v in verdicts) / max(len(verdicts), 1))
         builtin = {
             "score": score, "ideas": verdicts, "errors": [], "missing_terms": [], "found_terms": [],
-            "feedback": "Verificare offline pe termeni cheie. Conectează AI pe server pentru evaluare semantică și detecție de contradicții.",
+            "feedback": "Verificare offline pe cuvinte cheie. Conectează AI pe server pentru verificare pe sens.",
             "grader": "builtin", "warning": None,
             "heading": item["heading"], "book": item["book"], "chapter": item["chapter"], "page": item["page"],
         }

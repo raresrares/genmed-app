@@ -182,7 +182,7 @@ struct ExplanationPanel: View {
             Text("Răspuns corect: \(correctLetters.joined(separator: ", "))").font(.rounded(.subheadline))
             if !record.explanation.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("OBIECTIV DE 10 SECUNDE").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                    Text("DE REȚINUT").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
                     Text(record.explanation).font(.reading()).foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -214,7 +214,7 @@ struct ExplanationPanel: View {
                     Text("Întreabă UAsk AI").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
-                            uaskChip("De ce sunt greșite distractorii?", prompt: "Explică pe scurt de ce variantele greșite sunt false.")
+                            uaskChip("De ce sunt greșite celelalte?", prompt: "Explică pe scurt de ce variantele greșite sunt false.")
                             uaskChip("Compară în tabel", prompt: "Fă un tabel comparativ scurt între conceptele din această grilă.")
                             uaskChip("Mnemonic", prompt: "Propune un mnemonic scurt în română pentru variantele corecte.")
                         }

@@ -360,6 +360,8 @@ def test_landing_and_legal_pages_served_with_strict_csp():
     ]:
         res = client.get(path)
         assert res.status_code == 200 and needle in res.text
+        assert "—" not in res.text
+    assert "—" not in r.text
 
     assert client.get("/static/..%2Fmain.py").status_code == 404
 

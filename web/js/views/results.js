@@ -53,7 +53,7 @@ export async function resultsView(ctx, testID) {
         h("div", { style: { width: "160px" } }, select(chosenCenter, centers.map((c) => ({ value: c, label: c })), (v) => { chosenCenter = v; ctx.refresh(); }, "Centru universitar"))),
       h("div", { class: "footnote", text: pred.passed
         ? `Peste pragul de promovare (${pred.passMin} pct). ${pred.admitted.length} specialități accesibile în ${chosenCenter}.`
-        : `Sub pragul de promovare de 60% (${pred.passMin} pct) — îți lipsesc ${pred.passMin - pred.projected} puncte.` }),
+        : `Sub pragul de 60% (${pred.passMin} pct). Îți lipsesc ${pred.passMin - pred.projected} puncte.` }),
       pred.admitted.length ? h("div", { class: "uask-chips" }, pred.admitted.slice(0, 6).map((s) => pill(`${s.name} (≥${s.cutoff})`, { tint: "var(--success)" }))) : null,
       pred.close.length ? h("div", { class: "stack", style: { gap: "4px" } },
         h("div", { class: "caption", text: "Aproape de prag (sub 35 pct diferență):" }),

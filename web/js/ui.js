@@ -64,8 +64,8 @@ export function pill(text, { iconName = null, tint = "var(--accent)", label = nu
 }
 
 export const aiBadge = (model) =>
-  pill(model ? `Generat de AI · ${model}` : "Generat de AI", { iconName: "sparkles", tint: "var(--text-2)",
-    label: "Conținut generat de inteligență artificială; verifică în manual" });
+  pill(model ? `AI · ${model}` : "AI", { iconName: "sparkles", tint: "var(--text-2)",
+    label: "Text generat cu AI. Verifică în manual." });
 
 export function sectionTitle(text, trailing = null) {
   return h("div", { class: "section-title" }, h("h2", { text }), trailing ? h("span", { text: trailing }) : null);

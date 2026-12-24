@@ -85,8 +85,8 @@ export async function clozeView(ctx, query) {
     clear(footer).append(button("Verifică", check), sourceNote());
   }
 
-  const sourceNote = () => h("p", { class: "caption", style: { margin: 0 }, text: items[0].generated ? "Frazele și termenii au fost aleși de AI și verificați literă cu literă în manual."
-    : "Termeni aleși automat după frecvența lor în manual." });
+  const sourceNote = () => h("p", { class: "caption", style: { margin: 0 }, text: items[0].generated ? "Fraze și termeni selectați cu AI și verificați în manual."
+    : "Termeni aleși automat după frecvență." });
 
   function drawResult(results) {
     results.forEach(({ item }, i) => blanksOf(item).forEach((expected, j) => {

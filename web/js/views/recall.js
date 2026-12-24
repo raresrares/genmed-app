@@ -1,4 +1,4 @@
-// Active recall (Sprint 1: legal-scrubbed — ZERO raw textbook prose, honest offline keyword label).
+// Active recall (Sprint 1: legal-scrubbed, zero raw textbook prose, honest offline keyword label).
 // Mirrors Features/Study/RecallView.swift.
 import { h, clear, redraw, surface, sectionTitle, select, button, pill, haptic, emptyState, toast } from "../ui.js";
 import { icon } from "../icons.js";
@@ -8,7 +8,7 @@ import { log } from "../diagnostics.js";
 import { chapterPicker } from "./cloze.js";
 
 const MIN_ANSWER = 20;
-const GRADERS = { keywords: "Verificare termeni cheie (offline)", server: "Evaluare AI pe server (semantică)" };
+const GRADERS = { keywords: "Cuvinte cheie (offline)", server: "AI pe server" };
 const STATUS = {
   covered: { label: "Acoperită", icon: "checkCircle", color: "var(--success)" },
   partial: { label: "Parțial", icon: "half", color: "var(--terracotta)" },
@@ -54,8 +54,8 @@ export async function recallView(ctx, query) {
     redraw(graderBox,
       options.length > 1 ? h("label", { class: "row" }, h("span", { text: "Mod verificare" }), h("div", { style: { flex: "1" } }, select(grader, options, (v) => { grader = v; drawGrader(); }, "Evaluare"))) : null,
       h("p", { class: "footnote", style: { margin: 0 }, text: grader === "server"
-        ? `Răspunsul este evaluat semantic de modelul AI (${community.serverAI?.model ?? "vLLM"}), care detectează și contradicțiile.`
-        : "Mod offline pe termeni cheie: verifică acoperirea ideilor din checklist. Nu detectează contradicții — conectează AI pe server pentru evaluare semantică." }));
+        ? `Verificare cu AI pe server (${community.serverAI?.model ?? "vLLM"}). Detectează și greșeli de sens.`
+        : "Mod offline pe cuvinte cheie. Verifică ideile acoperite, fără să detecteze contradicții." }));
   }
 
   function drawEditor() {

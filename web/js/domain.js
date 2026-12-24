@@ -354,7 +354,7 @@ export function gradeRecall(lexicon, ideas, referenceText, answer) {
     missingTerms: ranked.filter((s) => !answerStems.has(s)).slice(0, 12).map((s) => surface.get(s) ?? s),
     foundTerms: ranked.filter((s) => answerStems.has(s)).slice(0, 12).map((s) => surface.get(s) ?? s),
     errors: [],
-    feedback: "Verificare offline pe termeni cheie: caută rădăcinile cuvintelor din ideile esențiale. Nu detectează contradicții — conectează AI pe server pentru verificare semantică.",
+    feedback: "Verificare offline pe cuvinte cheie. Pentru verificare pe sens și contradicții, activează AI pe server.",
     grader: "builtin",
   };
 }

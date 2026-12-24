@@ -275,6 +275,7 @@ test("Rezidențiat loading tips are pure random (no exposed category/selector), 
   for (const cat of Object.keys(TIP_CATEGORIES)) {
     assert.ok(STUDY_TIPS.filter((t) => t.category === cat).length >= 10);
   }
+  assert.ok(STUDY_TIPS.every((t) => !t.text.includes("—")), "no em-dashes in tips");
   assert.ok(pickTip().text.length > 20);
 
   // Neither loadingTip nor tipCard exposes category filters or "Alt sfat" picker buttons

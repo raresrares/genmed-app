@@ -1,4 +1,4 @@
-// Shared question pieces (Sprint 1: AMBOSS x UWorld UX, legal-scrubbed — ZERO raw textbook prose).
+// Shared question pieces (Sprint 1: legal-scrubbed, zero raw textbook prose).
 // Mirrors Features/Tests/QuestionViews.swift.
 import { h, append, clear, pill, sheet, spinner, surface, button, toast } from "../ui.js";
 import { icon } from "../icons.js";
@@ -40,7 +40,7 @@ export function optionRow(letter, text, mark, multiple, onClick, { struck = fals
       "aria-label": struck ? `Anulează tăierea variantei ${letter}` : `Taie varianta ${letter}`,
       title: "Taie varianta eliminată (click dreapta pe variantă)",
       on: { click: onToggleStrike },
-    }, "—"));
+    }, "×"));
 }
 
 export function questionHeader(ctx, number, total, record, { highlightTraps = false } = {}) {
@@ -100,7 +100,7 @@ export function openConceptCard(ctx, chapterID, conceptId, fallbackHeading, fall
       h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
         h("a", { href: `#/companion/${chapterID}?from=${c.printedPages?.[0] ?? ch.pageFrom}`, class: "btn secondary", text: "Deschide Book-Companion" }),
         button("Salvează flashcard", () => openCardEditor(ctx, null, {
-          front: `${c.title} (${b?.short ?? ""}, ${pgStr}) — idei esențiale?`,
+          front: `${c.title} (${b?.short ?? ""}, ${pgStr}): idei esențiale?`,
           back: c.bullets.map((x) => `• ${x}`).join("\n"),
           chapterID, page: c.printedPages?.[0] ?? null,
         }), { kind: "secondary" })),
@@ -184,9 +184,9 @@ export function explanationPanel(ctx, record, options, rationales, correctLetter
 
   const baseQ = `Grila: "${record.stem}"\nVariante:\n${options.map((o, i) => `${LETTERS[i]}. ${o}`).join("\n")}\nCorecte: ${correctLetters.join(", ")}.`;
   const chips = [
-    ["De ce sunt greșite distractorii?", `${baseQ}\nExplică pe scurt, punct cu punct, de ce fiecare variantă greșită este falsă conform bibliografiei oficiale.`],
-    ["Compară într-un tabel", `${baseQ}\nFă un tabel comparativ scurt între conceptele din această grilă pentru a nu le mai confunda la examen.`],
-    ["Dă-mi un mnemonic", `${baseQ}\nPropune un mnemonic scurt în română pentru a reține exact variantele corecte și valorile prag.`],
+    ["De ce sunt greșite celelalte?", `${baseQ}\nExplică scurt, pe puncte, de ce fiecare variantă greșită e falsă după bibliografia oficială.`],
+    ["Compară într-un tabel", `${baseQ}\nFă un tabel comparativ scurt între conceptele din această grilă.`],
+    ["Dă-mi un mnemonic", `${baseQ}\nPropune un mnemonic scurt în română pentru variantele corecte și pragurile numerice.`],
   ];
 
   const pageStr = record.printedPages?.length > 1
@@ -200,16 +200,16 @@ export function explanationPanel(ctx, record, options, rationales, correctLetter
       h("span", { class: "footnote", text: `${result.points} / ${result.maxPoints} puncte` })) : null,
     h("div", { class: "headline", style: { fontSize: "15px" }, text: `Răspuns corect: ${correctLetters.join(", ")}` }),
     record.explanation ? h("div", { class: "takeaway-box stack", style: { gap: "4px" } },
-      h("div", { class: "caption", style: { color: "var(--accent)", fontWeight: "700" }, text: "OBIECTIV DE 10 SECUNDE" }),
+      h("div", { class: "caption", style: { color: "var(--accent)", fontWeight: "700" }, text: "DE REȚINUT" }),
       h("div", { class: "reading-sm", text: record.explanation })) : null,
     hasRationales ? h("div", { class: "muted-box stack", style: { gap: "8px" } },
       h("div", { class: "footnote", style: { fontWeight: "600" }, text: "Analiză pe variante (A–E)" }),
       rationales.map((txt, i) => txt ? h("div", { class: "ev-row" },
         h("b", { class: correctLetters.includes(LETTERS[i]) ? "ok" : "", text: LETTERS[i] }),
         h("span", { class: "footnote", style: { color: "var(--text)" }, text: txt })) : null)) : null,
-    ch ? h("div", { class: "footnote", text: `Referință bibliografie oficială: ${b?.short ?? ch.book}, ${ch.title}${pageStr ? `, ${pageStr}` : ""}` }) : null,
+    ch ? h("div", { class: "footnote", text: `Din manual: ${b?.short ?? ch.book}, ${ch.title}${pageStr ? `, ${pageStr}` : ""}` }) : null,
     h("div", { class: "stack", style: { gap: "6px" } },
-      h("div", { class: "caption", style: { fontWeight: "600" }, text: "Întreabă UAsk AI despre această grilă" }),
+      h("div", { class: "caption", style: { fontWeight: "600" }, text: "Întreabă UAsk AI" }),
       h("div", { class: "uask-chips" }, chips.map(([label, promptText]) =>
         h("button", { type: "button", class: "chip-btn", text: label, on: { click: () => askUAsk(label, promptText) } }))),
       uaskBox),

@@ -46,7 +46,7 @@ test("ui.js builds safe textContent DOM trees without innerHTML injection", () =
   const xss = '<img src=x onerror="alert(1)">';
   const el = surface({ "data-testid": "card" }, pill(xss), meter(0.5), emptyState("bolt", xss, "Desc"));
   assert.equal(el.getAttribute("data-testid"), "card");
-  // No img element created — text is strictly escaped as text nodes
+  // No img element created: text is strictly escaped as text nodes
   assert.equal(el.querySelectorAll("img").length, 0);
   assert.ok(el.textContent.includes(xss));
   clear(el);

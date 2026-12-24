@@ -51,8 +51,8 @@ struct DisclaimerView: View {
                   "genMed te ajută să te pregătești pentru examenul de rezidențiat. Nu oferă sfaturi medicale, diagnostic sau tratament și nu înlocuiește judecata clinică.")
             block("Nu folosi aplicația pentru decizii medicale", "exclamationmark.triangle",
                   "Pentru orice problemă de sănătate, a ta sau a unui pacient, consultă un medic calificat. În caz de urgență sună la 112.")
-            block("Conținut generat automat", "sparkles",
-                  "Grilele, explicațiile, rezumatele și hărțile mentale au fost scrise de modele de inteligență artificială pornind de la manualele din bibliografie și pot conține erori. Fiecare grilă indică pasajul din manual pe care se bazează: verifică întotdeauna în manual.")
+            block("Conținut generat cu AI", "sparkles",
+                  "Grilele, explicațiile, sintezele și mindmap-urile sunt generate cu AI pornind de la manualele din bibliografie și pot avea erori. Verifică detaliile importante direct în manual, la pagina indicată.")
             block("Datele tale rămân pe dispozitiv", "lock",
                   "Progresul, notițele și flashcardurile sunt salvate doar pe dispozitiv. Nu colectăm date de sănătate și nu folosim urmărire publicitară.")
         }

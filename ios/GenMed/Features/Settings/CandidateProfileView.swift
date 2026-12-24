@@ -86,7 +86,7 @@ struct CandidateProfileView: View {
 
     private var stageStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Personalizăm ecranul Acasă pentru etapa ta — toate celelalte funcții rămân accesibile din tab-uri.")
+            Text("Personalizăm ecranul Acasă pentru etapa ta. Restul funcțiilor rămân în tab-uri.")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
             ForEach(CandidateStage.allCases) { st in
                 let selected = stage == st
@@ -125,7 +125,7 @@ struct CandidateProfileView: View {
 
     private var goalStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Pentru „\(stage.label)” recomandăm \(stage.recommendedGoal) grile/zi, dar poți alege orice ritm sustenabil.")
+            Text("Pentru „\(stage.label)” recomandăm \(stage.recommendedGoal) grile/zi, dar poți alege alt ritm.")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -173,7 +173,7 @@ struct CandidateProfileView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(covered.isEmpty
                  ? "Opțional: bifează capitolele pe care le-ai citit deja. Dacă nu bifezi nimic, intră toate cele \(content.chapters.count) de capitole."
-                 : "\(DateFormatting.count(covered.count, "capitol bifat", "capitole bifate")) — testele noi vor porni pre-filtrate pe ele.")
+                 : "\(DateFormatting.count(covered.count, "capitol bifat", "capitole bifate")). Testele noi pornesc filtrate pe ele.")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
 
             TextField("Filtrează capitolele…", text: $search)

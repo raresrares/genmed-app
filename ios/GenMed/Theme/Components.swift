@@ -66,9 +66,9 @@ struct AIBadge: View {
     var model: String?
 
     var body: some View {
-        Pill(text: model.map { "Generat de AI · \($0)" } ?? "Generat de AI", systemImage: "sparkles",
+        Pill(text: model.map { "AI · \($0)" } ?? "AI", systemImage: "sparkles",
              tint: Theme.textSecondary)
-            .accessibilityLabel("Conținut generat de inteligență artificială; verifică în manual")
+            .accessibilityLabel("Text generat cu AI. Verifică în manual.")
     }
 }
 

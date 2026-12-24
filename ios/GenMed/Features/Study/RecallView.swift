@@ -8,9 +8,9 @@ enum RecallGraderChoice: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .keywords: "Verificare termeni cheie (offline)"
+        case .keywords: "Cuvinte cheie (offline)"
         case .onDevice: "AI pe dispozitiv (Apple)"
-        case .server: "Evaluare AI pe server (semantică)"
+        case .server: "AI pe server"
         }
     }
 }
@@ -230,11 +230,11 @@ private struct RecallChapterView: View {
         let text: String = switch model.grader {
         case .keywords:
             switch OnDeviceGrader.availability() {
-            case .available: "Rulează pe dispozitiv. Verifică acoperirea ideilor, nu corectitudinea afirmațiilor."
-            case .unavailable(let why): "Rulează pe dispozitiv. Verifică acoperirea ideilor, nu corectitudinea afirmațiilor. Evaluarea AI pe dispozitiv: \(why)"
+            case .available: "Verificare offline pe cuvinte cheie. Nu detectează contradicții."
+            case .unavailable(let why): "Verificare offline pe cuvinte cheie. AI pe dispozitiv: \(why)"
             }
-        case .onDevice: "Modelul Apple rulează pe dispozitiv; răspunsul nu este trimis nicăieri. Semnalează și afirmațiile greșite."
-        case .server: "Răspunsul este trimis serverului comunității, care îl evaluează cu modelul lui (\(community.serverAI?.model ?? "local"))."
+        case .onDevice: "Modelul Apple rulează local, pe dispozitiv. Detectează și greșeli de sens."
+        case .server: "Verificare cu AI pe server (\(community.serverAI?.model ?? "local")). Detectează și greșeli de sens."
         }
         Text(text).font(.footnote).foregroundStyle(Theme.textSecondary)
     }

@@ -82,9 +82,7 @@ struct KeywordRecallGrader: Sendable {
         let found = ranked.filter { answerStems.contains($0) }.prefix(12).map { surface[$0] ?? $0 }
 
         return RecallResult(score: score, ideas: verdicts, missingTerms: Array(missing), foundTerms: Array(found), errors: [],
-                            feedback: "Evaluare automată pe dispozitiv: fiecare idee esențială este căutată în răspunsul tău după "
-                                + "termenii ei cheie (fără diacritice, după rădăcina cuvântului). Nu verifică dacă afirmațiile "
-                                + "tale sunt corecte.",
+                            feedback: "Verificare offline pe cuvinte cheie (fără diacritice). Nu detectează afirmații greșite.",
                             grader: Self.graderID, warning: nil)
     }
 

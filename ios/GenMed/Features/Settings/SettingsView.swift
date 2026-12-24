@@ -61,7 +61,7 @@ struct SettingsView: View {
                 NavigationLink(value: Route.sources) { Label("Referințe și surse", systemImage: "books.vertical") }
                 NavigationLink { PrivacyPolicyView() } label: { Label("Confidențialitate", systemImage: "hand.raised") }
             }
-            Section("Evaluare AI la active recall") {
+            Section("Verificare la active recall") {
                 switch OnDeviceGrader.availability() {
                 case .available:
                     Label("Modelul Apple de pe dispozitiv este disponibil.", systemImage: "checkmark.circle")
@@ -70,12 +70,12 @@ struct SettingsView: View {
                 }
                 if community.isSignedIn {
                     if let ai = community.serverAI, ai.available {
-                        Label("Serverul comunității evaluează cu \(ai.model ?? "un model local").", systemImage: "server.rack")
+                        Label("Verificare AI pe server activă (\(ai.model ?? "local")).", systemImage: "server.rack")
                     } else {
-                        Label("Serverul comunității nu are un model AI pornit.", systemImage: "server.rack").foregroundStyle(Theme.textSecondary)
+                        Label("Nu există un model AI pornit pe server.", systemImage: "server.rack").foregroundStyle(Theme.textSecondary)
                     }
                 }
-                Text("Evaluarea automată pe idei cheie funcționează mereu, fără internet.").font(.footnote).foregroundStyle(Theme.textSecondary)
+                Text("Verificarea offline pe cuvinte cheie funcționează mereu, fără internet.").font(.footnote).foregroundStyle(Theme.textSecondary)
             }
             Section("Datele mele") {
                 NavigationLink { DataManagementView() } label: { Label("Copie de siguranță și ștergere", systemImage: "externaldrive") }

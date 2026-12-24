@@ -121,7 +121,7 @@ private struct TestRunnerScreen: View {
         let correct = model.correctScreenLetters(of: record)
         return VStack(alignment: .leading, spacing: 8) {
             if model.canShowHint {
-                Button(model.isHintVisible ? "Ascunde indiciu" : "Indiciu (AMBOSS)") {
+                Button(model.isHintVisible ? "Ascunde indiciu" : "Indiciu") {
                     model.toggleHint()
                 }
                 .font(.caption.weight(.semibold))
