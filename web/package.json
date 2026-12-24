@@ -1,1 +1,12 @@
-{ "private": true, "type": "module", "description": "genMed web. No dependencies; this file only tells Node (tests) that .js files are ES modules." }
+{
+  "private": true,
+  "type": "module",
+  "description": "genMed web PWA (zero runtime dependencies; Playwright devDependency for real-browser E2E).",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  }
+}

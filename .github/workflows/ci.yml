@@ -33,6 +33,21 @@ jobs:
           for f in web/sw.js web/js/*.js web/js/views/*.js; do node --check "$f"; done
       - name: Run Web unit tests
         run: node --test web/tests/*.test.mjs
+      - name: Install Playwright Chromium for Web E2E
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run real-browser Playwright E2E (insecure HTTP origin + strict CSP)
+        working-directory: web
+        run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/playwright-report/
+          retention-days: 7
 
   ios:
     name: iOS Unit Tests & Release Build

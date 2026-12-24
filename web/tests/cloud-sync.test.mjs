@@ -17,7 +17,7 @@ test("Community uses injected fetchImpl for signIn, refresh, entitlement, and si
       calls.push([init.method, path]);
       if (path === "/api/login") return reply(200, { id: 5, name: "radu" });
       if (path === "/api/me") return reply(200, { user: { id: 5, name: "radu" }, llm: { available: true, model: "qwen38" }, entitlement: { tier: "pro_season", expires_at: 2_000_000_000 } });
-      if (path === "/api/community") return reply(200, { questions: [] });
+      if (path === "/api/v1/sync") return reply(200, { cursor: 1, applied: 0, skipped: 0, changes: [] });
       if (path === "/api/logout") return reply(200, { ok: true });
       return reply(404, {});
     },
@@ -27,7 +27,7 @@ test("Community uses injected fetchImpl for signIn, refresh, entitlement, and si
   assert.equal(c.signedIn, true);
   assert.equal(c.entitlement.tier, "pro_season");
   assert.equal(c.serverAI.available, true);
-  assert.deepEqual(calls, [["POST", "/api/login"], ["GET", "/api/me"], ["GET", "/api/community"]]);
+  assert.deepEqual(calls, [["POST", "/api/login"], ["GET", "/api/me"], ["POST", "/api/v1/sync"]]);
 
   await c.signOut();
   assert.equal(c.signedIn, false);

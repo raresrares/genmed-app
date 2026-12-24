@@ -95,7 +95,7 @@ export class Community {
     this.user = { id: res.id, name: res.name, email: res.email ?? null };
     log("network", "info", "Signed in to genMed server");
     await this.refresh();
-    await this.sync();
+    try { await this.syncCloudProgress(); } catch { /* background cloud sync best-effort on login */ }
   }
 
   async forgotPassword(email) {
@@ -144,9 +144,12 @@ export class Community {
       if (ch.deleted) ops.push({ store: ch.store, delete: ch.record_id });
       else if (ch.payload && ch.payload.id != null) ops.push({ store: ch.store, value: ch.payload });
     }
+    const now = Date.now();
     ops.push({ store: "kv", value: { key: "cloud.cursor", value: res.cursor ?? cursor } });
-    ops.push({ store: "kv", value: { key: "cloud.lastPushAt", value: Date.now() } });
+    ops.push({ store: "kv", value: { key: "cloud.lastPushAt", value: now } });
+    ops.push({ store: "kv", value: { key: "community.lastSync", value: now } });
     if (ops.length) await this.data.write(ops);
+    this.emit();
   }
 
   /** Pushes pending changes of shared questions, then refreshes the community cache. Failures keep changes queued. */

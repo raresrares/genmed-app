@@ -214,12 +214,14 @@ async function start() {
   window.addEventListener("hashchange", onHashChange);
   window.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("selectionchange", () => requestAnimationFrame(onSelection));
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ctx.community.sync(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") ctx.community.syncCloudProgress().catch(() => {});
+  });
   stack = [{ path: pathOf(), title: "" }];
   render(false);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
   await ctx.community.refresh();
-  ctx.community.sync();
+  ctx.community.syncCloudProgress().catch(() => {});
 }
 
 export { start };
