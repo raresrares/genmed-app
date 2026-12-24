@@ -51,3 +51,13 @@ export const routes = [
   route("/date", "setari", dataView),
   route("/diagnostic", "setari", diagnosticsView),
 ];
+
+/** Pure route matcher (reused by app.js and directly unit-testable in Node). */
+export function matchRoute(path, list = routes) {
+  const [p, qs] = (path || "/").split("?");
+  for (const r of list) {
+    const m = r.pattern.exec(p);
+    if (m) return { route: r, params: m.slice(1).map(decodeURIComponent), query: new URLSearchParams(qs ?? "") };
+  }
+  return null;
+}

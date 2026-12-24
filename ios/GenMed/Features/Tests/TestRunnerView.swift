@@ -40,8 +40,6 @@ private struct TestRunnerScreen: View {
     @State private var confirmFinish = false
     /// Set when "end test" is chosen in the grid sheet: the dialog can only appear once the sheet is gone.
     @State private var finishAfterSheet = false
-    @State private var struckByQid: [String: Set<String>] = [:]
-    @State private var hintShown: Set<String> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -121,35 +119,32 @@ private struct TestRunnerScreen: View {
     private func optionList(_ record: QuestionRecord) -> some View {
         let options = model.options(of: record)
         let correct = model.correctScreenLetters(of: record)
-        let struck = struckByQid[record.id] ?? []
-        let hintOpen = hintShown.contains(record.id)
         return VStack(alignment: .leading, spacing: 8) {
-            if !model.isRevealed, model.session.mode != .exam, !record.hint.isEmpty {
-                Button(hintOpen ? "Ascunde indiciu" : "Indiciu (AMBOSS)") {
-                    if hintOpen { hintShown.remove(record.id) } else { hintShown.insert(record.id) }
+            if model.canShowHint {
+                Button(model.isHintVisible ? "Ascunde indiciu" : "Indiciu (AMBOSS)") {
+                    model.toggleHint()
                 }
                 .font(.caption.weight(.semibold))
                 .buttonStyle(.bordered)
-                if hintOpen {
+                .accessibilityIdentifier("runner.hintToggle")
+                if model.isHintVisible {
                     Text("Indiciu: \(record.hint)")
                         .font(.footnote)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.terracotta.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityIdentifier("runner.hintText")
                 }
             }
             ForEach(0..<5, id: \.self) { i in
                 let L = Letters.ordered[i]
                 OptionRow(letter: L, text: options[i], mark: mark(L, correct: correct), multiple: !record.isSingleAnswer,
-                          struck: struck.contains(L), onToggleStrike: {
-                    var s = struckByQid[record.id] ?? []
-                    if s.contains(L) { s.remove(L) } else { s.insert(L) }
-                    struckByQid[record.id] = s
-                    Haptics.tap()
+                          struck: model.isStruck(L), onToggleStrike: {
+                    model.toggleStrike(L)
                 }) {
-                    struckByQid[record.id]?.remove(L)
                     model.toggle(L)
                 }
+                .accessibilityIdentifier("runner.option.\(L)")
             }
             if !model.isRevealed {
                 Text(record.isSingleAnswer ? "Alege un singur răspuns." : "Alege între 2 și 4 răspunsuri.")
@@ -171,6 +166,7 @@ private struct TestRunnerScreen: View {
             Button(primaryLabel) { primaryAction() }
                 .buttonStyle(.primary)
                 .disabled(model.session.live && !model.isRevealed && model.selection.isEmpty)
+                .accessibilityIdentifier("runner.primaryAction")
             Button { model.next() } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
                 .disabled(model.index >= model.count - 1)
                 .accessibilityLabel("Grila următoare")

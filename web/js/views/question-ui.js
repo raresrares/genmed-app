@@ -21,7 +21,7 @@ export function optionRow(letter, text, mark, multiple, onClick, { struck = fals
   const status = revealed ? (mark.correct ? icon(mark.marked ? "checkCircle" : "circle", 22) : mark.marked ? icon("xCircle", 22) : null) : null;
   const value = mark === "selected" ? "marcată" : revealed ? `${mark.correct ? "corectă" : "greșită"}, ${mark.marked ? "marcată de tine" : "nemarcată"}` : "";
   const btn = h("button", {
-    type: "button", class: cls, "aria-pressed": String(marked),
+    type: "button", class: cls, "data-testid": `option-${letter}`, "aria-pressed": String(marked),
     "aria-label": `Varianta ${letter}: ${text}${value ? `, ${value}` : ""}`,
     on: {
       click: onClick,
@@ -36,7 +36,7 @@ export function optionRow(letter, text, mark, multiple, onClick, { struck = fals
   return h("div", { class: "option-wrap" },
     btn,
     h("button", {
-      type: "button", class: "strike-btn", "aria-pressed": String(struck),
+      type: "button", class: "strike-btn", "data-testid": `strike-${letter}`, "aria-pressed": String(struck),
       "aria-label": struck ? `Anulează tăierea variantei ${letter}` : `Taie varianta ${letter}`,
       title: "Taie varianta eliminată (click dreapta pe variantă)",
       on: { click: onToggleStrike },

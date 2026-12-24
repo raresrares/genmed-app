@@ -393,7 +393,7 @@ struct CutoffsTrainerView: View {
     }
 
     private var filtered: [CutoffDrill] {
-        chapterFilter.isEmpty ? drills : drills.filter { $0.chapter == chapterFilter }
+        CutoffDrillFilter.filter(drills: drills, chapterID: chapterFilter)
     }
 
     var body: some View {
@@ -443,6 +443,7 @@ struct CutoffsTrainerView: View {
                         } else {
                             Button("Arată răspunsul") { revealed = true; Haptics.tap() }
                                 .buttonStyle(.primary)
+                                .accessibilityIdentifier("cutoffs.revealButton")
                         }
                     }
                     .surface()
@@ -478,13 +479,7 @@ struct AssistantView: View {
     }
 
     private var localMatches: [BankQuestion] {
-        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return [] }
-        return content.questions.values.filter { item in
-            if !chapterID.isEmpty, item.chapter != chapterID { return false }
-            let hay = item.stem + " " + item.options.joined(separator: " ")
-            return TextTools.matches(hay, query: q)
-        }.prefix(25).map { $0 }
+        AssistantSearch.search(questions: Array(content.questions.values), query: searchQuery, chapterID: chapterID, limit: 25)
     }
 
     var body: some View {

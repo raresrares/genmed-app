@@ -6,7 +6,7 @@ import { startDiagnostics, log } from "./diagnostics.js";
 import { h, clear, spinner, emptyState, button, overlayOpen, closeOverlays, focusIndex, focusAt } from "./ui.js";
 import { icon } from "./icons.js";
 import { disclaimerScreen, DISCLAIMER_VERSION } from "./views/legal.js";
-import { routes } from "./views/routes.js";
+import { routes, matchRoute } from "./views/routes.js";
 import { openNoteEditor, openCardEditor } from "./views/editors.js";
 
 export const VERSION = "1.0.0";
@@ -51,14 +51,7 @@ ctx.back = () => {
 };
 ctx.refresh = () => render(true);
 
-function match(path) {
-  const [p, qs] = path.split("?");
-  for (const r of routes) {
-    const m = r.pattern.exec(p);
-    if (m) return { route: r, params: m.slice(1).map(decodeURIComponent), query: new URLSearchParams(qs ?? "") };
-  }
-  return null;
-}
+const match = (path) => matchRoute(path, routes);
 
 function onHashChange() {
   closeOverlays();
@@ -129,7 +122,7 @@ function drawNavbar(view) {
 function drawTabs(active) {
   clear(tabbar);
   for (const t of TABS) {
-    tabbar.appendChild(h("a", { href: `#${t.root}`, class: t.id === active ? "active" : "", "aria-current": t.id === active ? "page" : null,
+    tabbar.appendChild(h("a", { href: `#${t.root}`, "data-testid": `tab-${t.id}`, class: t.id === active ? "active" : "", "aria-current": t.id === active ? "page" : null,
       on: { click: (e) => { if (t.id === active && pathOf() !== t.root) { e.preventDefault(); stack = []; ctx.replace(t.root); } } } },
       icon(t.icon, 24), h("span", { text: t.label })));
   }
@@ -210,4 +203,6 @@ async function start() {
   ctx.community.sync();
 }
 
-start();
+export { start };
+
+if (typeof document !== "undefined" && document.getElementById("app")) start();

@@ -150,23 +150,16 @@ struct TestResultsView: View {
         }
     }
 
-    private struct ChapterRowData { let id: String; let title: String; var total = 0; var exact = 0; var points = 0.0; var max = 0.0 }
-
-    private func breakdown(_ s: TestSession) -> [ChapterRowData] {
-        var rows: [String: ChapterRowData] = [:]
-        for item in s.items {
-            let rec = records[item.qid]
-            let ch = rec?.chapterID ?? ""
-            var row = rows[ch] ?? ChapterRowData(id: ch, title: content.chapterInfo(ch)?.title ?? "Fără capitol")
-            row.total += 1
-            row.max += Scoring.maxPoints(correctCount: rec?.correct.count ?? 2)
-            if let a = s.answer(for: item.qid) {
-                row.points += a.points
-                if a.exact { row.exact += 1 }
-            }
-            rows[ch] = row
-        }
-        return rows.values.sorted { content.chapterOrder($0.id) < content.chapterOrder($1.id) }
+    private func breakdown(_ s: TestSession) -> [ChapterBreakdown.Row] {
+        var ansMap: [String: (points: Double, exact: Bool)] = [:]
+        for a in s.answers { ansMap[a.qid] = (a.points, a.exact) }
+        return ChapterBreakdown.compute(
+            items: s.items,
+            answersByQID: ansMap,
+            records: records,
+            chapterTitle: { content.chapterInfo($0)?.title ?? "Fără capitol" },
+            chapterOrder: { content.chapterOrder($0) }
+        )
     }
 
     private func row(_ n: Int, _ item: TestItem, _ s: TestSession) -> some View {
@@ -187,33 +180,28 @@ struct TestResultsView: View {
 
     @ViewBuilder
     private func specialtyProjection(score: Double, maxScore: Double, cutoffs: ROCutoffs) -> some View {
-        let centers = Array(cutoffs.specialties.first?.centers.keys.sorted() ?? ["București"])
-        let projected = Int(((score / maxScore) * Double(cutoffs.scaleMax)).rounded())
-        let passMin = Int((Double(cutoffs.scaleMax) * cutoffs.passThresholdFraction).rounded())
-        let admitted = cutoffs.specialties.filter { ($0.centers[selectedCenter] ?? 9999) <= projected }
-        let close = cutoffs.specialties.filter {
-            guard let c = $0.centers[selectedCenter] else { return false }
-            return c > projected && c - projected <= 35
-        }
+        let pred = SpecialtyPredictor.predict(score: score, maxScore: maxScore, cutoffs: cutoffs, center: selectedCenter)
         Picker("Centru", selection: $selectedCenter) {
-            ForEach(centers, id: \.self) { Text($0).tag($0) }
+            ForEach(pred.centers, id: \.self) { Text($0).tag($0) }
         }
-        Text("Scor proiectat: \(projected) / \(cutoffs.scaleMax) pct · " +
-             (projected >= passMin ? "Promovat (\(admitted.count) specialități accesibile)" : "Sub pragul de \(passMin) pct"))
-            .font(.footnote).foregroundStyle(projected >= passMin ? Theme.success : Theme.terracotta)
-        if !admitted.isEmpty {
+        .accessibilityIdentifier("results.centerPicker")
+        Text("Scor proiectat: \(pred.projected) / \(pred.scaleMax) pct · " +
+             (pred.passed ? "Promovat (\(pred.admitted.count) specialități accesibile)" : "Sub pragul de \(pred.passMin) pct"))
+            .font(.footnote).foregroundStyle(pred.passed ? Theme.success : Theme.terracotta)
+            .accessibilityIdentifier("results.projectedScore")
+        if !pred.admitted.isEmpty {
             FlowLayout(spacing: 6, lineSpacing: 6) {
-                ForEach(admitted.prefix(6), id: \.name) { sp in
+                ForEach(pred.admitted.prefix(6), id: \.name) { sp in
                     Pill(text: "\(sp.name) (≥\(sp.centers[selectedCenter] ?? 0))", tint: Theme.success)
                 }
             }
         }
-        if !close.isEmpty {
+        if !pred.close.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Aproape de prag (<35 pct):").font(.caption).foregroundStyle(Theme.textSecondary)
                 FlowLayout(spacing: 6, lineSpacing: 6) {
-                    ForEach(close.prefix(4), id: \.name) { sp in
-                        let diff = projected - (sp.centers[selectedCenter] ?? 0)
+                    ForEach(pred.close.prefix(4), id: \.name) { sp in
+                        let diff = pred.projected - (sp.centers[selectedCenter] ?? 0)
                         Pill(text: "\(sp.name) (\(diff) pct)", tint: Theme.terracotta)
                     }
                 }

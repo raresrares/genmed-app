@@ -2,6 +2,10 @@
 import { h, clear, surface, pill, button, select, emptyState, haptic } from "../ui.js";
 import { openCardEditor } from "./editors.js";
 
+export function filterDrills(drills, cid) {
+  return cid ? drills.filter((d) => d.chapter === cid) : drills;
+}
+
 export async function cutoffsView(ctx, query) {
   const { content } = ctx;
   const { drills = [] } = await content.cutoffs();
@@ -15,7 +19,7 @@ export async function cutoffsView(ctx, query) {
   let known = 0, missed = 0;
   const body = h("div", { class: "stack" });
 
-  const filtered = () => (cid ? drills.filter((d) => d.chapter === cid) : drills);
+  const filtered = () => filterDrills(drills, cid);
 
   function draw() {
     clear(body);
@@ -41,13 +45,13 @@ export async function cutoffsView(ctx, query) {
         h("span", { class: "footnote", text: `${(idx % list.length) + 1} / ${list.length}` })),
       h("div", { class: "headline", style: { fontSize: "19px", lineHeight: "1.4" }, text: cur.prompt }),
       revealed
-        ? h("div", { class: "takeaway-box stack", style: { gap: "8px" } },
+        ? h("div", { class: "takeaway-box stack", "data-testid": "cutoff-answer", style: { gap: "8px" } },
             h("div", { class: "caption", style: { color: "var(--accent)", fontWeight: "700" }, text: "VALOARE / CRITERIU OFICIAL" }),
             h("div", { class: "headline", text: cur.answer }))
-        : button("Arată răspunsul", () => { revealed = true; haptic(); draw(); }),
+        : h("button", { type: "button", class: "btn primary", "data-testid": "cutoff-reveal", text: "Arată răspunsul", on: { click: () => { revealed = true; haptic(); draw(); } } }),
       revealed ? h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
-        button("Nu am știut", () => { missed++; idx++; revealed = false; haptic("error"); draw(); }, { kind: "secondary" }),
-        button("Știam exact ✓", () => { known++; idx++; revealed = false; haptic("success"); draw(); }),
+        h("button", { type: "button", class: "btn secondary", "data-testid": "cutoff-missed", text: "Nu am știut", on: { click: () => { missed++; idx++; revealed = false; haptic("error"); draw(); } } }),
+        h("button", { type: "button", class: "btn primary", "data-testid": "cutoff-known", text: "Știam exact ✓", on: { click: () => { known++; idx++; revealed = false; haptic("success"); draw(); } } }),
         button("Salvează flashcard", () => openCardEditor(ctx, null, {
           front: cur.prompt, back: `${cur.answer}\n(${cur.source})`, chapterID: cur.chapter, page: cur.printedPage,
         }), { kind: "secondary", small: true })) : null));

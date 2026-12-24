@@ -51,14 +51,19 @@ export async function api(method, path, body, { timeout = 20000, fetchImpl = (..
 }
 
 export class Community {
-  constructor(data) {
+  constructor(data, { fetchImpl = null } = {}) {
     this.data = data;
+    this.fetchImpl = fetchImpl;
     this.user = null;
     this.serverAI = null;
     this.entitlement = { tier: "free", expires_at: null };
     this.syncing = false;
     this.lastError = null;
     this.listeners = new Set();
+  }
+
+  _api(method, path, body, opts = {}) {
+    return api(method, path, body, this.fetchImpl ? { ...opts, fetchImpl: this.fetchImpl } : opts);
   }
 
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -68,7 +73,7 @@ export class Community {
 
   async refresh() {
     try {
-      const me = await api("GET", "/api/me");
+      const me = await this._api("GET", "/api/me");
       this.user = me.user;
       this.serverAI = me.llm ?? null;
       this.entitlement = me.entitlement ?? { tier: "free", expires_at: null };
@@ -80,7 +85,7 @@ export class Community {
   }
 
   async signIn(name, password, register) {
-    const res = await api("POST", register ? "/api/register" : "/api/login", { name, password });
+    const res = await this._api("POST", register ? "/api/register" : "/api/login", { name, password });
     this.user = { id: res.id, name: res.name };
     log("network", "info", "Signed in to community server");
     await this.refresh();
@@ -88,7 +93,7 @@ export class Community {
   }
 
   async signOut() {
-    try { await api("POST", "/api/logout", {}); } catch { /* local sign-out anyway */ }
+    try { await this._api("POST", "/api/logout", {}); } catch { /* local sign-out anyway */ }
     this.user = null;
     this.serverAI = null;
     this.entitlement = { tier: "free", expires_at: null };
@@ -110,7 +115,7 @@ export class Community {
         }
       }
     }
-    const res = await api("POST", "/api/v1/sync", { since_cursor: cursor, changes: changes.slice(0, 500) });
+    const res = await this._api("POST", "/api/v1/sync", { since_cursor: cursor, changes: changes.slice(0, 500) });
     const ops = [];
     for (const ch of res.changes ?? []) {
       if (!STORES.includes(ch.store)) continue;
@@ -147,7 +152,7 @@ export class Community {
       const next = { ...q };
       if (q.pendingDeletion || q.visibility === "private") {
         if (q.remoteID != null) {
-          try { await api("DELETE", `/api/myquestions/${q.remoteID}`, {}); } catch (e) { if (e.status !== 404) throw e; }
+          try { await this._api("DELETE", `/api/myquestions/${q.remoteID}`, {}); } catch (e) { if (e.status !== 404) throw e; }
           next.remoteID = null;
         }
         if (q.pendingDeletion) { await this.data.remove("questions", q.id); continue; }
@@ -156,12 +161,12 @@ export class Community {
         const body = { question: q.stem, options: q.options, correct: [...q.correct].sort(), explanation: q.explanation ?? "",
                        cid: q.chapterID ?? "", visibility: "shared" };
         if (q.remoteID != null) {
-          try { await api("PUT", `/api/myquestions/${q.remoteID}`, body); } catch (e) {
+          try { await this._api("PUT", `/api/myquestions/${q.remoteID}`, body); } catch (e) {
             if (e.status !== 404) throw e;
-            next.remoteID = (await api("POST", "/api/myquestions", body)).id;
+            next.remoteID = (await this._api("POST", "/api/myquestions", body)).id;
           }
         } else {
-          next.remoteID = (await api("POST", "/api/myquestions", body)).id;
+          next.remoteID = (await this._api("POST", "/api/myquestions", body)).id;
         }
         next.needsSync = false;
       }
@@ -179,7 +184,7 @@ export class Community {
   }
 
   async pull() {
-    const res = await api("GET", "/api/community");
+    const res = await this._api("GET", "/api/community");
     const now = Date.now();
     const keep = new Set();
     const ops = [];
@@ -197,7 +202,7 @@ export class Community {
   }
 
   async gradeOnServer(sectionKey, answer) {
-    const r = await api("POST", "/api/recall/grade", { key: sectionKey, answer }, { timeout: 200000 });
+    const r = await this._api("POST", "/api/recall/grade", { key: sectionKey, answer }, { timeout: 200000 });
     return { score: Math.round(Math.max(0, Math.min(100, Number(r.score) || 0))), // iOS backups need a whole number
              ideas: (r.ideas ?? []).map((i) => ({ idea: i.idea, status: ["covered", "partial"].includes(i.status) ? i.status : "missing" })),
              missingTerms: r.missing_terms ?? [], foundTerms: r.found_terms ?? [], errors: r.errors ?? [], feedback: r.feedback ?? "",

@@ -1,8 +1,16 @@
 import Foundation
 import Security
 
+/// Abstract token persistence so `CommunityService` can be tested cleanly without Keychain entitlements.
+protocol TokenStorage: Sendable {
+    func read(_ account: String) -> String?
+    @discardableResult
+    func write(_ value: String, for account: String) -> Bool
+    func delete(_ account: String)
+}
+
 /// Stores the community session token in the Keychain (never in UserDefaults or files).
-struct KeychainStore: Sendable {
+struct KeychainStore: TokenStorage, Sendable {
     let service: String
 
     init(service: String = (Bundle.main.bundleIdentifier ?? "genMed") + ".community") {

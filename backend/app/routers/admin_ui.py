@@ -5,7 +5,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import QuestionReport
+from ..models import QuestionReport, User
+from ..security import get_admin_user
 
 router = APIRouter(tags=["admin"])
 
@@ -89,6 +90,6 @@ def admin_reports_page(_request: Request):
 
 
 @router.get("/api/v1/admin/stats")
-def admin_report_stats(db: Session = Depends(get_db)):
+def admin_report_stats(_admin: User = Depends(get_admin_user), db: Session = Depends(get_db)):
     rows = db.execute(select(QuestionReport.status, func.count(QuestionReport.id)).group_by(QuestionReport.status)).all()
     return {"reports_by_status": {st: n for st, n in rows}}

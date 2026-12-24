@@ -16,7 +16,7 @@ final class CommunityService {
     private(set) var serverAI: API.Me.LLM?
 
     let enabled: Bool
-    @ObservationIgnored private let keychain: KeychainStore
+    @ObservationIgnored private let keychain: any TokenStorage
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let urlSession: URLSession
 
@@ -25,7 +25,7 @@ final class CommunityService {
     private static let lastSyncKey = "community.lastSync"
     private static let tokenAccount = "session-token"
 
-    init(config: AppConfig = .current, keychain: KeychainStore = KeychainStore(), defaults: UserDefaults = .standard,
+    init(config: AppConfig = .current, keychain: any TokenStorage = KeychainStore(), defaults: UserDefaults = .standard,
          urlSession: URLSession = .shared) {
         self.enabled = config.flags.community
         self.keychain = keychain

@@ -128,9 +128,9 @@ export function runnerView(ctx, testID) {
   const content = h("div", { class: "stack", style: { paddingTop: "8px" } });
   const prevBtn = h("button", { type: "button", class: "iconbtn", "aria-label": "Grila anterioară", on: { click: () => go(index - 1) } }, icon("chevronLeft", 22));
   const nextBtn = h("button", { type: "button", class: "iconbtn", "aria-label": "Grila următoare", on: { click: () => go(index + 1) } }, icon("chevronRight", 22));
-  const primary = h("button", { type: "button", class: "btn primary", on: { click: () => primaryAction() } });
+  const primary = h("button", { type: "button", class: "btn primary", "data-testid": "runner-primary", on: { click: () => primaryAction() } });
   const bottom = h("div", { class: "bottombar" }, h("div", { class: "inner" }, prevBtn, primary, nextBtn));
-  const flagBtn = h("button", { type: "button", class: "iconbtn warn", on: { click: () => {
+  const flagBtn = h("button", { type: "button", class: "iconbtn warn", "data-testid": "runner-flag", on: { click: () => {
     const qid = item().qid;
     saveTest({ flagged: test.flagged.includes(qid) ? test.flagged.filter((x) => x !== qid) : [...test.flagged, qid] });
     haptic(); draw();
@@ -158,12 +158,12 @@ export function runnerView(ctx, testID) {
 
       const toolsRow = !shown && test.mode !== "exam" ? h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
         r.hint ? h("button", {
-          type: "button", class: "chip-btn",
+          type: "button", class: "chip-btn", "data-testid": "runner-hint",
           text: isHintOpen ? "Ascunde indiciu" : "Indiciu (AMBOSS)",
           on: { click: () => { isHintOpen ? hintShown.delete(item().qid) : hintShown.add(item().qid); draw(); } },
         }) : null,
         h("button", {
-          type: "button", class: "chip-btn",
+          type: "button", class: "chip-btn", "data-testid": "runner-traps",
           text: highlightTraps ? "Capcane evidențiate ✓" : "Evidențiază capcane",
           on: { click: () => { highlightTraps = !highlightTraps; draw(); } },
         })) : null;

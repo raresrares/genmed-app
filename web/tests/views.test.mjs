@@ -1,0 +1,198 @@
+// End-to-end interactive Web view tests driven through the zero-dependency Mini-DOM harness.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { installDOM, makeTestContext } from "./dom-harness.mjs";
+
+installDOM();
+const { runnerView } = await import("../js/views/runner.js");
+const { resultsView } = await import("../js/views/results.js");
+const { cutoffsView, filterDrills } = await import("../js/views/cutoffs.js");
+const { assistantView, localQuestionSearch, resetAssistantState } = await import("../js/views/assistant.js");
+const { studyHub, chapterHub, companionView } = await import("../js/views/study.js");
+const { homeView } = await import("../js/views/home.js");
+const { disclaimerView, privacyView, sourcesView } = await import("../js/views/legal.js");
+
+test("runnerView live mode: strike-through, AMBOSS hint, trap highlighter, check, and navigate", async () => {
+  const ctx = await makeTestContext();
+  await ctx.data.put("tests", {
+    id: "T1", title: "Live Practice", mode: "practice", live: true, timeLimit: 0,
+    createdAt: Date.now(), finishedAt: null, flagged: [], currentIndex: 0,
+    // perm [1, 2, 3, 4, 0] -> screen A shows original index 1 ("B", which is the correct answer for q-cs-1!)
+    items: [
+      { qid: "q-cs-1", perm: [1, 2, 3, 4, 0] },
+      { qid: "q-cm-2", perm: [0, 1, 2, 3, 4] },
+    ],
+  });
+
+  const view = runnerView(ctx, "T1");
+  try {
+    // AMBOSS Hint toggles open
+    const hintBtn = view.el.byTestId("runner-hint");
+    assert.ok(hintBtn);
+    hintBtn.click();
+    assert.ok(view.el.textContent.includes("Verifică pragul FEVS"));
+
+    // Trap highlighter marks negation & numeric threshold (<40%, NU)
+    view.el.byTestId("runner-traps").click();
+    assert.ok(view.el.querySelectorAll("mark.trap-mark").length >= 1);
+
+    // Strike option A, then click option A -> strike clears and option A becomes selected
+    view.el.byTestId("strike-A").click();
+    assert.equal(view.el.byTestId("strike-A").getAttribute("aria-pressed"), "true");
+    view.el.byTestId("option-A").click();
+    assert.equal(view.el.byTestId("option-A").getAttribute("aria-pressed"), "true");
+
+    // Primary button ("Verifică") is enabled; click grades q-cs-1 as 4/4 exact!
+    const primary = view.bottom.byTestId("runner-primary");
+    assert.equal(primary.disabled, false);
+    assert.equal(primary.textContent, "Verifică");
+    primary.click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const saved = ctx.data.answerOf("T1", "q-cs-1");
+    assert.ok(saved && saved.exact === true && saved.points === 4);
+    assert.ok(view.el.textContent.includes("FEVS <40%")); // explanation revealed
+
+    // Flag toggle works
+    const flagBtn = view.actions[1];
+    flagBtn.click();
+    assert.deepEqual(ctx.data.get("tests", "T1").flagged, ["q-cs-1"]);
+
+    // Advance to question 2 via primary button ("Următoarea")
+    assert.equal(primary.textContent, "Următoarea");
+    primary.click();
+    assert.equal(ctx.data.get("tests", "T1").currentIndex, 1);
+  } finally {
+    view.onLeave();
+  }
+});
+
+test("runnerView exam mode disables AMBOSS hints and saves editable drafts", async () => {
+  const ctx = await makeTestContext();
+  await ctx.data.put("tests", {
+    id: "T_EXAM", title: "Simulare", mode: "exam", live: false, timeLimit: 3600,
+    createdAt: Date.now(), finishedAt: null, flagged: [], currentIndex: 0,
+    items: [{ qid: "q-cs-1", perm: [0, 1, 2, 3, 4] }],
+  });
+  const view = runnerView(ctx, "T_EXAM");
+  try {
+    assert.equal(view.el.byTestId("runner-hint"), null);
+    view.el.byTestId("option-A").click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(ctx.data.answerOf("T_EXAM", "q-cs-1").selected, ["A"]);
+    // Re-click option B overwrites draft cleanly
+    view.el.byTestId("option-B").click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(ctx.data.answerOf("T_EXAM", "q-cs-1").selected, ["B"]);
+  } finally {
+    view.onLeave();
+  }
+});
+
+test("resultsView renders score, 950-pt specialty predictor, Mistake-DNA, and chapter breakdown", async () => {
+  const ctx = await makeTestContext();
+  const now = Date.now();
+  await ctx.data.put("tests", {
+    id: "T_RES", title: "Simulare", mode: "exam", live: false, timeLimit: 3600,
+    createdAt: now - 600_000, finishedAt: now, flagged: ["q-cm-2"], currentIndex: 0,
+    score: 8, maxScore: 9, exactCount: 1,
+    items: [
+      { qid: "q-cs-1", perm: [0, 1, 2, 3, 4] },
+      { qid: "q-cm-2", perm: [0, 1, 2, 3, 4] },
+    ],
+  });
+  await ctx.data.write([
+    { store: "answers", value: { id: "T_RES|q-cs-1", testId: "T_RES", qid: "q-cs-1", selected: ["B"], exact: true, points: 4, maxPoints: 4, answeredAt: now } },
+    { store: "answers", value: { id: "T_RES|q-cm-2", testId: "T_RES", qid: "q-cm-2", selected: ["A", "C", "D"], exact: false, points: 4, maxPoints: 5, answeredAt: now } },
+  ]);
+
+  const view = await resultsView(ctx, "T_RES");
+  assert.equal(view.title, "Rezultate");
+  assert.ok(view.el.textContent.includes("8 / 9"));
+  assert.ok(view.el.textContent.includes("Unde intri azi?"));
+  assert.ok(view.el.textContent.includes("Cardiologie"));
+  assert.ok(view.el.textContent.includes("Over-selection CM: 1"));
+  assert.ok(view.el.textContent.includes("Cap. 30. Cardiologie"));
+});
+
+test("cutoffsView filters drills, reveals official answer, and tracks known/missed counters", async () => {
+  const ctx = await makeTestContext();
+  const { drills } = await ctx.content.cutoffs();
+  assert.equal(filterDrills(drills, "c7").length, 2);
+  assert.equal(filterDrills(drills, "c99").length, 0);
+
+  const view = await cutoffsView(ctx, new URLSearchParams("ch=c7"));
+  assert.equal(view.el.byTestId("cutoff-answer"), null);
+  view.el.byTestId("cutoff-reveal").click();
+  assert.ok(view.el.byTestId("cutoff-answer").textContent.includes("< 40%"));
+
+  view.el.byTestId("cutoff-known").click();
+  assert.ok(view.el.textContent.includes("✓ 1"));
+  assert.ok(view.el.textContent.includes("2 / 2"));
+
+  view.el.byTestId("cutoff-reveal").click();
+  view.el.byTestId("cutoff-missed").click();
+  assert.ok(view.el.textContent.includes("✗ 1"));
+});
+
+test("studyHub, chapterHub, companionView, homeView, and legal views render without raw paragraphs", async () => {
+  const ctx = await makeTestContext();
+  const home = homeView(ctx);
+  assert.ok(home.el.textContent.includes("Kumar & Clark"));
+
+  const hub = studyHub(ctx);
+  assert.ok(hub.el.textContent.includes("Cap. 30. Cardiologie"));
+  assert.ok(hub.el.textContent.includes("1045–1128"));
+
+  const ch = await chapterHub(ctx, "c7");
+  assert.ok(ch.el.textContent.includes("Cu cartea pe birou"));
+  assert.ok(!ch.el.textContent.includes("Citește manualul"));
+
+  const comp = await companionView(ctx, "c7", new URLSearchParams("from=1080&to=1085"));
+  assert.ok(comp.el.textContent.includes("Insuficiența cardiacă"));
+  assert.ok(comp.el.textContent.includes("1 grilă"));
+
+  assert.ok(disclaimerView().el.textContent.length > 50);
+  assert.ok(privacyView().el.textContent.length > 50);
+  assert.ok(sourcesView(ctx).el.textContent.includes("Kumar & Clark"));
+});
+
+test("assistantView localQuestionSearch finds accent-insensitive matches and switches tabs cleanly", async () => {
+  resetAssistantState();
+  const ctx = await makeTestContext();
+  const found = localQuestionSearch(ctx, "insuficienta", "c7");
+  assert.equal(found.length, 1);
+  assert.equal(found[0].qid, "q-cs-1");
+  assert.equal(found[0].type, "CS");
+  assert.equal(localQuestionSearch(ctx, "insuficienta", "c99").length, 0);
+
+  const view = assistantView(ctx, new URLSearchParams("tab=search&ch=c7"));
+  assert.ok(view.el.querySelector('input[type="search"]'));
+});
+
+test("testsHub, setupView, flashcards decksView, and settingsView render and create tests/decks cleanly", async () => {
+  const { testsHub, setupView, createTest } = await import("../js/views/tests.js");
+  const { decksView } = await import("../js/views/flashcards.js");
+  const { settingsView, accountView } = await import("../js/views/settings.js");
+  const ctx = await makeTestContext();
+
+  const hub = testsHub(ctx);
+  assert.ok(hub.el.textContent.includes("Simulare"));
+
+  const setup = setupView(ctx, "exam", new URLSearchParams());
+  assert.ok(setup.el.textContent.includes("200") || setup.el.textContent.includes("grile"));
+
+  const testId = await createTest(ctx, { mode: "practice", chapterIDs: [], count: 2, live: true, includeBank: true, shuffleQuestions: false, shuffleOptions: false });
+  assert.ok(ctx.data.get("tests", testId));
+  assert.equal(ctx.data.get("tests", testId).items.length, 2);
+
+  await ctx.data.defaultDeck();
+  const decks = await decksView(ctx);
+  assert.ok(decks.el.textContent.includes("Flashcarduri"));
+
+  const sett = await settingsView(ctx);
+  assert.ok(sett.el.textContent.includes("Setări") || sett.el.textContent.includes("Date"));
+
+  const acct = await accountView(ctx);
+  assert.ok(acct.el.textContent.includes("Autentific") || acct.el.textContent.includes("Cont"));
+});

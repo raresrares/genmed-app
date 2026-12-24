@@ -9,9 +9,14 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(DisclaimerView.acceptedKey) private var acceptedVersion = 0
 
+    private var skipDisclaimerForUITests: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-ui-testing") || args.contains("--skip-disclaimer")
+    }
+
     var body: some View {
         Group {
-            if acceptedVersion < DisclaimerView.version {
+            if !skipDisclaimerForUITests && acceptedVersion < DisclaimerView.version {
                 NavigationStack {
                     DisclaimerView(mode: .onboarding) { acceptedVersion = DisclaimerView.version }
                 }

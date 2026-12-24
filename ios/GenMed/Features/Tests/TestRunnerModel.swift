@@ -14,6 +14,10 @@ final class TestRunnerModel {
     }
     /// Screen letters selected for the current question (drafts until checked in live mode).
     private(set) var selection: Set<String> = []
+    /// Screen letters visually struck out per question id (AMBOSS/UWorld elimination tool).
+    private(set) var struckByQid: [String: Set<String>] = [:]
+    /// Question ids for which the student opened the AMBOSS clinical hint.
+    private(set) var hintShown: Set<String> = []
 
     @ObservationIgnored private let context: ModelContext
 
@@ -49,8 +53,37 @@ final class TestRunnerModel {
 
     // MARK: Actions
 
+    var canShowHint: Bool {
+        guard !isRevealed, session.mode != .exam, let record else { return false }
+        return !record.hint.isEmpty
+    }
+
+    var isHintVisible: Bool {
+        guard let record else { return false }
+        return hintShown.contains(record.id)
+    }
+
+    func toggleHint() {
+        guard canShowHint, let record else { return }
+        if hintShown.contains(record.id) { hintShown.remove(record.id) } else { hintShown.insert(record.id) }
+    }
+
+    func isStruck(_ letter: String) -> Bool {
+        guard let record else { return false }
+        return struckByQid[record.id]?.contains(letter) ?? false
+    }
+
+    func toggleStrike(_ letter: String) {
+        guard !isRevealed, let record else { return }
+        var set = struckByQid[record.id] ?? []
+        if set.contains(letter) { set.remove(letter) } else { set.insert(letter) }
+        struckByQid[record.id] = set
+        Haptics.tap()
+    }
+
     func toggle(_ letter: String) {
         guard !isRevealed, let record else { return }
+        struckByQid[record.id]?.remove(letter)
         if record.isSingleAnswer {
             selection = selection == [letter] ? [] : [letter]
         } else if selection.contains(letter) {

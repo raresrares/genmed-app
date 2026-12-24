@@ -36,7 +36,11 @@ function citationCard(ctx, c) {
   );
 }
 
-function localQuestionSearch(ctx, query, cid) {
+export function resetAssistantState() {
+  Object.assign(state, { tab: "chat", mode: "academic", cid: "", question: "", searchQuery: "", loading: false, error: null, chatResult: null, searchResult: null });
+}
+
+export function localQuestionSearch(ctx, query, cid) {
   const out = [];
   for (const q of ctx.content.questions.values()) {
     if (cid && q.chapter !== cid) continue;

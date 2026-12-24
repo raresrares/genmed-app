@@ -245,3 +245,87 @@ def test_question_reports_and_admin_triage():
     assert len(lst["reports"]) == 1 and lst["reports"][0]["qid"] == "synth-1"
     patch = client.patch(f"/api/v1/admin/reports/{rid}", headers=hdr, json={"status": "fixed"})
     assert patch.status_code == 200 and patch.json()["status"] == "fixed"
+
+
+def test_auth_validation_duplicate_and_cookie_flow():
+    # Short password rejected
+    assert client.post("/api/v1/auth/register", json={"name": "shortpw", "password": "123"}).status_code in (400, 422)
+
+    # Web cookie registration sets HttpOnly gm_access + gm_refresh cookies
+    c = TestClient(app)
+    r = c.post("/api/v1/auth/register", json={"name": "webuser", "email": "web@umf.ro", "password": "password123"})
+    assert r.status_code == 200
+    assert "gm_access" in c.cookies and "gm_refresh" in c.cookies
+    assert "access_token" not in r.json()  # web flow never leaks tokens into JSON body
+
+    # Duplicate username or email rejected
+    assert client.post("/api/v1/auth/register", json={"name": "webuser", "password": "password123"}).status_code == 400
+    assert client.post("/api/v1/auth/register", json={"name": "otheruser", "email": "web@umf.ro", "password": "password123"}).status_code == 400
+
+    # Cookie /me, /refresh, and /logout round-trip
+    assert c.get("/api/v1/auth/me").json()["user"]["name"] == "webuser"
+    assert c.post("/api/v1/auth/refresh", json={}).status_code == 200
+    assert c.post("/api/v1/auth/logout", json={}).status_code == 200
+    assert c.get("/api/v1/auth/me").json()["user"] is None
+
+
+def test_tampered_tokens_and_invalid_webhooks_rejected():
+    # Tampered Bearer JWT returns user=None on /me and 401 on protected routes
+    bad_hdr = {"Authorization": "Bearer not.a.valid.jwt"}
+    assert client.get("/api/v1/auth/me", headers=bad_hdr).json()["user"] is None
+    assert client.post("/api/v1/sync", headers=bad_hdr, json={"since_cursor": 0, "changes": []}).status_code == 401
+    assert client.delete("/api/v1/account", headers=bad_hdr).status_code == 401
+
+    # Invalid password reset tokens rejected (short -> 422, unknown valid-length -> 400)
+    assert client.post("/api/v1/auth/reset-password", json={"token": "short", "new_password": "password999"}).status_code == 422
+    assert client.post("/api/v1/auth/reset-password", json={"token": "a" * 32, "new_password": "password999"}).status_code == 400
+
+    # Tampered Stripe webhook signature rejected
+    ev = b'{"type":"checkout.session.completed","data":{"object":{"id":"cs_bad"}}}'
+    assert client.post("/api/v1/billing/webhooks/stripe", content=ev, headers={"Stripe-Signature": "t=1,v1=deadbeef"}).status_code == 400
+    assert client.post("/api/v1/billing/webhooks/stripe", content=ev).status_code == 400
+
+    # Invalid RevenueCat Bearer secret rejected
+    assert client.post("/api/v1/billing/webhooks/revenuecat", headers={"Authorization": "Bearer wrong"}, json={"event": {}}).status_code == 401
+
+
+def test_content_path_traversal_and_search_scrubbed():
+    # Path traversal and unknown content files never leak server files
+    assert client.get("/genmed/content/..%2F..%2Fetc%2Fpasswd").status_code in (400, 404)
+    assert client.get("/genmed/content/nonexistent.json").status_code == 404
+
+    # /api/v1/search strips raw text/snippet keys from paragraph hits
+    sr = client.get("/api/v1/search", params={"q": "insuficienta cardiaca", "limit": 5})
+    assert sr.status_code == 200
+    body = sr.json()
+    assert all("text" not in p and "snippet" not in p for p in body["paragraphs"])
+
+
+def test_sync_tombstones_and_anonymous_reports_and_admin_ui():
+    u = register_native("tombstone_u", "tomb@umf.ro")
+    hdr = {"Authorization": f"Bearer {u['access_token']}"}
+
+    # Push a record then delete via tombstone
+    s1 = client.post("/api/v1/sync", headers=hdr, json={
+        "since_cursor": 0,
+        "changes": [{"store": "notes", "record_id": "n_del", "payload": {"id": "n_del", "title": "A"}, "updated_at": 100.0}],
+    }).json()
+    s2 = client.post("/api/v1/sync", headers=hdr, json={
+        "since_cursor": s1["cursor"],
+        "changes": [{"store": "notes", "record_id": "n_del", "payload": None, "deleted": True, "updated_at": 200.0}],
+    }).json()
+    assert s2["applied"] == 1 and s2["changes"][0]["deleted"] is True
+
+    # Anonymous question report works
+    anon_rep = client.post("/api/v1/reports", json={"qid": "synth-1", "chapter": "c7", "page": 1082, "reason": "typo", "note": "Anon"})
+    assert anon_rep.status_code == 200
+
+    # /admin/reports HTML UI loads; /api/v1/admin/stats enforces admin role
+    assert client.get("/admin/reports").status_code == 200
+    assert client.get("/api/v1/admin/stats", headers=hdr).status_code == 403
+    with SessionLocal() as db:
+        usr = db.get(User, u["id"])
+        usr.is_admin = True
+        db.commit()
+    st = client.get("/api/v1/admin/stats", headers=hdr)
+    assert st.status_code == 200 and st.json()["reports_by_status"].get("open", 0) >= 1
