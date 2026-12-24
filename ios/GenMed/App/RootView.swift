@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(ContentStore.self) private var content
     @Environment(CommunityService.self) private var community
+    @Environment(StoreKitManager.self) private var storeKit
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(DisclaimerView.acceptedKey) private var acceptedVersion = 0
@@ -40,10 +41,20 @@ struct RootView: View {
                 }
             }
         }
-        .task { await content.load() }
+        .task {
+            storeKit.startTransactionListener()
+            await storeKit.refreshEntitlements()
+            await content.load()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, acceptedVersion >= DisclaimerView.version {
-                Task { await community.sync(context: context) }
+                Task {
+                    await storeKit.refreshEntitlements()
+                    if community.isSignedIn {
+                        try? await community.syncCloudProgress(context: context)
+                        await community.sync(context: context)
+                    }
+                }
             }
         }
     }

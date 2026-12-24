@@ -65,6 +65,18 @@ struct TestResultsView: View {
                     specialtyProjection(score: s.score ?? 0, maxScore: max, cutoffs: cutoffs)
                 }
             }
+            let dna = testMistakeDNA(s)
+            if dna.totalWrong > 0 {
+                Section("ADN-ul greșelilor din acest test") {
+                    FlowLayout(spacing: 6, lineSpacing: 6) {
+                        if dna.cmOverSelect > 0 { Pill(text: "Over-selection CM: \(dna.cmOverSelect)", tint: Theme.terracotta) }
+                        if dna.cmUnderSelect > 0 { Pill(text: "Under-selection CM: \(dna.cmUnderSelect)", tint: Theme.terracotta) }
+                        if dna.negationTraps > 0 { Pill(text: "Capcane negație: \(dna.negationTraps)", tint: Theme.danger) }
+                        if dna.numericTraps > 0 { Pill(text: "Valori/praguri: \(dna.numericTraps)", tint: Theme.accent) }
+                    }
+                    .accessibilityIdentifier("results.mistakeDNA")
+                }
+            }
             Section("Pe capitole") { chapterBreakdown(s) }
             Section {
                 Picker("Arată", selection: $filter) {
@@ -207,6 +219,11 @@ struct TestResultsView: View {
                 }
             }
         }
+    }
+
+    private func testMistakeDNA(_ s: TestSession) -> MistakeDNA.Summary {
+        let samples = s.answers.map { MistakeDNA.AnswerSample(qid: $0.qid, selected: $0.selected, exact: $0.exact) }
+        return MistakeDNA.analyze(answers: samples, records: records, topLimit: 3)
     }
 
     private func retry(_ ids: [String]) {

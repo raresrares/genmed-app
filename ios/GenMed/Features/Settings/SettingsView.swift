@@ -5,26 +5,46 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(ContentStore.self) private var content
     @Environment(CommunityService.self) private var community
+    @Environment(StoreKitManager.self) private var storeKit
+    @AppStorage(DailyGoal.storageKey) private var dailyGoal = DailyGoal.defaultTarget
+
+    private var proActive: Bool { storeKit.isPro || community.isProOnServer }
 
     var body: some View {
         List {
+            Section("Cont, Sync & Abonament") {
+                NavigationLink { CommunityAccountView() } label: {
+                    LabeledContent {
+                        Text(community.accountName ?? "neconectat")
+                    } label: {
+                        Label("Cont & Cloud Sync", systemImage: "person.crop.circle")
+                    }
+                }
+                .accessibilityIdentifier("settings.accountLink")
+
+                NavigationLink { UpgradeView() } label: {
+                    LabeledContent {
+                        Text(proActive ? "Activ" : "Season Pass")
+                            .foregroundStyle(proActive ? Theme.success : Theme.accent)
+                    } label: {
+                        Label("Abonament genMed Pro", systemImage: "sparkles")
+                    }
+                }
+                .accessibilityIdentifier("settings.upgradeLink")
+            }
+            Section {
+                Stepper("Țintă zilnică: \(dailyGoal) grile", value: $dailyGoal, in: 10...300, step: 10)
+            } header: {
+                Text("Obiectiv de studiu")
+            } footer: {
+                Text("Progresul zilnic apare pe ecranul Acasă alături de numărătoarea inversă până la Rezidențiat.")
+            }
             Section("Avertisment și surse") {
                 NavigationLink { DisclaimerView(mode: .reference) } label: {
                     Label("Avertisment medical", systemImage: "cross.case")
                 }
                 NavigationLink(value: Route.sources) { Label("Referințe și surse", systemImage: "books.vertical") }
                 NavigationLink { PrivacyPolicyView() } label: { Label("Confidențialitate", systemImage: "hand.raised") }
-            }
-            if community.enabled {
-                Section("Comunitate") {
-                    NavigationLink { CommunityAccountView() } label: {
-                        LabeledContent {
-                            Text(community.accountName ?? "neconectat")
-                        } label: {
-                            Label("Cont și server", systemImage: "person.2")
-                        }
-                    }
-                }
             }
             Section("Evaluare AI la active recall") {
                 switch OnDeviceGrader.availability() {
@@ -76,33 +96,52 @@ struct CommunityAccountView: View {
     @Environment(\.modelContext) private var context
     @State private var server = ""
     @State private var name = ""
+    @State private var email = ""
     @State private var password = ""
     @State private var registering = false
     @State private var busy = false
     @State private var message: String?
+    @State private var statusInfo: String?
     @State private var health: String?
     @State private var confirmDeleteAccount = false
+    @State private var showForgot = false
+    @State private var resetEmail = ""
+    @State private var resetToken = ""
+    @State private var resetNewPassword = ""
+    @State private var resetCodeSent = false
 
     var body: some View {
         Form {
             Section {
-                TextField("https://server.exemplu.ro", text: $server)
+                TextField("https://genmed.ro", text: $server)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Button("Verifică serverul") { Task { await checkServer() } }.disabled(busy)
                 if let health { Text(health).font(.footnote).foregroundStyle(Theme.textSecondary) }
             } header: {
                 Text("Server")
             } footer: {
-                Text("Adresa serverului genMed al grupei tale. Se acceptă doar HTTPS (HTTP doar pentru serverul de pe acest calculator sau din rețeaua locală).")
+                Text("Serverul genMed folosit pentru sincronizare Web ↔ iOS, UAsk AI și abonament. Se acceptă doar HTTPS (HTTP doar pentru localhost).")
             }
             if community.isSignedIn {
-                Section("Cont") {
+                Section("Cont & Cloud Sync") {
                     LabeledContent("Utilizator", value: community.accountName ?? "")
-                    if let last = community.lastSync { LabeledContent("Ultima sincronizare", value: DateFormatting.short(last)) }
+                    NavigationLink { UpgradeView() } label: {
+                        LabeledContent("Plan activ", value: community.isProOnServer ? "genMed Pro (\(community.entitlement?.tier ?? ""))" : "Free")
+                    }
+                    if let last = community.lastCloudSync ?? community.lastSync {
+                        LabeledContent("Ultima sincronizare", value: DateFormatting.short(last))
+                    }
                     if let e = community.lastError { Text(e).font(.footnote).foregroundStyle(Theme.terracotta) }
-                    Button("Sincronizează acum") { Task { await community.sync(context: context) } }.disabled(community.isSyncing)
+                    Button("Sincronizează progresul (Web ↔ iOS)") { Task { await syncCloud() } }
+                        .disabled(community.isSyncing || busy)
+                        .accessibilityIdentifier("account.syncCloudButton")
+                    if community.enabled {
+                        Button("Sincronizează grilele comunității") { Task { await community.sync(context: context) } }
+                            .disabled(community.isSyncing)
+                    }
                     Button("Deconectează-te", role: .destructive) { Task { await community.signOut() } }
                     Button("Șterge contul definitiv", role: .destructive) { confirmDeleteAccount = true }
+                        .accessibilityIdentifier("account.deleteButton")
                 }
                 .confirmationDialog("Ștergi definitiv contul?", isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
                     Button("Șterge definitiv", role: .destructive) {
@@ -120,8 +159,13 @@ struct CommunityAccountView: View {
                         Text("Cont nou").tag(true)
                     }
                     .pickerStyle(.segmented)
-                    TextField("Nume de utilizator", text: $name)
+                    TextField(registering ? "Nume de utilizator" : "Nume de utilizator sau email", text: $name)
                         .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    if registering {
+                        TextField("Email (pentru recuperare parolă)", text: $email)
+                            .keyboardType(.emailAddress).textContentType(.emailAddress)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
                     SecureField("Parolă", text: $password)
                         .textContentType(registering ? .newPassword : .password)
                     Button(registering ? "Creează contul" : "Conectează-te") { Task { await signIn() } }
@@ -129,15 +173,35 @@ struct CommunityAccountView: View {
                 } header: {
                     Text("Cont")
                 } footer: {
-                    Text(registering ? "Parola trebuie să aibă cel puțin 8 caractere. Numele tău apare lângă grilele pe care le partajezi."
-                                     : "Contul este pe serverul de mai sus, nu la Apple sau la terți.")
+                    Text(registering ? "Parola trebuie să aibă cel puțin 8 caractere. Emailul îți permite recuperarea parolei și sincronizarea Web ↔ iOS."
+                                     : "Autentifică-te pentru sincronizare Web ↔ iOS, UAsk AI și abonamentul genMed Pro.")
+                }
+
+                if !registering {
+                    Section {
+                        DisclosureGroup("Ai uitat parola?", isExpanded: $showForgot) {
+                            TextField("Adresa de email a contului", text: $resetEmail)
+                                .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            Button("Trimite cod de resetare") { Task { await requestPasswordReset() } }
+                                .disabled(busy || resetEmail.trimmingCharacters(in: .whitespaces).isEmpty)
+                            if resetCodeSent {
+                                TextField("Codul de resetare primit", text: $resetToken)
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                SecureField("Parola nouă (min. 8 caractere)", text: $resetNewPassword)
+                                    .textContentType(.newPassword)
+                                Button("Setează parola nouă") { Task { await confirmPasswordReset() } }
+                                    .disabled(busy || resetToken.trimmingCharacters(in: .whitespaces).isEmpty || resetNewPassword.count < 8)
+                            }
+                        }
+                    }
                 }
             }
+            if let statusInfo { Text(statusInfo).font(.footnote).foregroundStyle(Theme.accent) }
             if let message { Text(message).foregroundStyle(Theme.danger) }
         }
         .readableColumn()
         .screenBackground()
-        .navigationTitle("Comunitate")
+        .navigationTitle("Cont & Cloud Sync")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { server = community.serverURL?.absoluteString ?? "" }
     }
@@ -151,7 +215,7 @@ struct CommunityAccountView: View {
     }
 
     private func checkServer() async {
-        message = nil
+        message = nil; statusInfo = nil
         guard applyServer() else { return }
         busy = true
         defer { busy = false }
@@ -162,14 +226,59 @@ struct CommunityAccountView: View {
     }
 
     private func signIn() async {
-        message = nil
+        message = nil; statusInfo = nil
         guard applyServer() else { return }
         busy = true
         defer { busy = false }
         do {
-            try await community.signIn(name: name.trimmingCharacters(in: .whitespaces), password: password, register: registering)
+            try await community.signIn(
+                name: name.trimmingCharacters(in: .whitespaces),
+                password: password,
+                register: registering,
+                email: registering ? email : nil
+            )
             password = ""
-            await community.sync(context: context)
+            try? await community.syncCloudProgress(context: context)
+            if community.enabled { await community.sync(context: context) }
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    private func syncCloud() async {
+        message = nil; statusInfo = nil
+        do {
+            try await community.syncCloudProgress(context: context)
+            statusInfo = "Progres sincronizat cu succes (Web ↔ iOS)."
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    private func requestPasswordReset() async {
+        message = nil; statusInfo = nil
+        guard applyServer() else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let res = try await community.forgotPassword(email: resetEmail)
+            resetCodeSent = true
+            if let dev = res.dev_reset_token { resetToken = dev }
+            statusInfo = "Dacă există un cont cu acest email, codul de resetare a fost generat. Introdu-l mai jos."
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    private func confirmPasswordReset() async {
+        message = nil; statusInfo = nil
+        guard applyServer() else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await community.resetPassword(token: resetToken, newPassword: resetNewPassword)
+            resetToken = ""; resetNewPassword = ""; resetCodeSent = false; showForgot = false
+            statusInfo = "Parola a fost actualizată! Te poți autentifica acum."
         } catch {
             message = error.localizedDescription
         }

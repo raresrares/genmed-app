@@ -34,13 +34,18 @@ class Settings(BaseSettings):
     page_map_path: str = str(SPRINTS_ROOT / "factory" / "book_page_map.json")
     rag_data_dir: str = str(DEFAULT_RAG)
 
-    # Production LLM (OpenAI-compatible vLLM on fep.grid.pub.ro via SSH tunnel, or cloud EU API)
+    # Production LLM (OpenAI-compatible vLLM on fep.grid.pub.ro via SSH tunnel, with automatic cloud fallback)
     llm_url: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
     llm_timeout_seconds: int = 120
+    llm_fallback_url: str = ""
+    llm_fallback_api_key: str = ""
+    llm_fallback_model: str = ""
 
-    # Entitlement quotas & Countdown Season Pass pricing
+    # Entitlement quotas, anti-scraping paywall & Countdown Season Pass pricing
+    enforce_content_paywall: bool = False
+    free_preview_chapters: str = "c0,c13"
     exam_date: str = "2027-11-14"
     monthly_price_ron: int = 59
     season_min_ron: int = 129

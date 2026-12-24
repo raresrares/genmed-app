@@ -168,3 +168,41 @@ enum CompanionFilter {
         return concepts.filter { c in c.printedPages.contains(where: { $0 >= low && $0 <= high }) }
     }
 }
+
+enum ExamCountdown {
+    static let defaultExamDate = "2027-11-14"
+
+    static func daysLeft(examDate: String = defaultExamDate, now: Date = .now) -> Int {
+        let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        fmt.dateFormat = "yyyy-MM-dd"
+        guard let target = fmt.date(from: examDate)?.addingTimeInterval(9 * 3600) else { return 0 }
+        let seconds = target.timeIntervalSince(now)
+        return max(0, Int(ceil(seconds / 86_400)))
+    }
+}
+
+enum DailyGoal {
+    static let defaultTarget = 50
+    static let storageKey = "study.dailyGoal"
+
+    struct Progress: Equatable, Sendable {
+        let answered: Int
+        let target: Int
+        let fraction: Double
+        let reached: Bool
+    }
+
+    static func progress(answeredToday: Int, target: Int = defaultTarget) -> Progress {
+        let safeTarget = max(5, min(500, target))
+        let safeAnswered = max(0, answeredToday)
+        return Progress(
+            answered: safeAnswered,
+            target: safeTarget,
+            fraction: min(1.0, Double(safeAnswered) / Double(safeTarget)),
+            reached: safeAnswered >= safeTarget
+        )
+    }
+}

@@ -22,6 +22,7 @@ const TABS = [
 const app = document.getElementById("app");
 const ctx = { content: new ContentStore("content/"), data: new Data(), community: null };
 ctx.community = new Community(ctx.data);
+ctx.community.content = ctx.content;
 
 // ---------------------------------------------------------------- question resolution (bank, own, community)
 
@@ -88,7 +89,19 @@ async function render(keepScroll) {
     view = await m.route.view(ctx, ...m.params, m.query);
   } catch (e) {
     log("app", "error", `View ${path} failed: ${e.message}`);
-    view = { title: "Eroare", el: emptyState("warning", "Pagina nu a putut fi încărcată", e.message, button("Reîncearcă", () => render(true), { kind: "secondary" })) };
+    if (e?.status === 402 || e?.code === "pro_required") {
+      view = {
+        title: "genMed Pro",
+        el: emptyState(
+          "lock",
+          "Capitol disponibil în genMed Pro",
+          e.message || "Activează genMed Pro pentru acces complet la toate cele 39 de capitole, 12.310+ grile și UAsk AI.",
+          h("a", { href: "#/abonament", class: "btn primary", text: "Vezi abonamentele genMed Pro" }),
+        ),
+      };
+    } else {
+      view = { title: "Eroare", el: emptyState("warning", "Pagina nu a putut fi încărcată", e.message, button("Reîncearcă", () => render(true), { kind: "secondary" })) };
+    }
   }
   if (token !== renderToken) { view.onLeave?.(); return; }
   current = { ...view, tab: view.tab ?? m.route.tab };

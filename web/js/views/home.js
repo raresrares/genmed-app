@@ -1,7 +1,7 @@
 // Dashboard and per-book chapter lists. Mirrors Features/Home/*.swift.
 import { h, surface, sectionTitle, meter, statTile, pill } from "../ui.js";
 import { icon } from "../icons.js";
-import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative, mistakeDNA } from "../domain.js";
+import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative, mistakeDNA, examCountdown, dailyGoalProgress, DEFAULT_DAILY_GOAL } from "../domain.js";
 
 /** Aggregated progress (same rules as ProgressStats.swift). */
 export function progressStats(ctx, now = Date.now()) {
@@ -39,9 +39,12 @@ function greeting() {
 }
 
 export function homeView(ctx) {
-  const { content, data } = ctx;
+  const { content, data, community } = ctx;
   const s = progressStats(ctx);
   const unfinished = data.all("tests").filter((t) => t.finishedAt == null).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const countdown = examCountdown();
+  const goal = dailyGoalProgress(s.answeredToday, data.kv("study.dailyGoal", DEFAULT_DAILY_GOAL));
+  const isFree = !community?.entitlement?.tier || community.entitlement.tier === "free";
 
   const header = h("div", { class: "row", style: { alignItems: "center" } },
     h("div", { style: { flex: "1" } },
@@ -52,6 +55,16 @@ export function homeView(ctx) {
       h("div", { style: { color: "var(--terracotta)" } }, icon("flame", 26)),
       h("div", { style: { font: "700 20px var(--rounded)" }, text: String(s.streak) }),
       h("div", { class: "caption", text: s.streak === 1 ? "zi" : "zile" })));
+
+  const examCard = surface({ class: "stack", style: { gap: "8px" }, "data-testid": "home-countdown" },
+    h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap", alignItems: "center" } },
+      pill(`${countdown.daysLeft} zile până la Rezidențiat`, { tint: "var(--terracotta)" }),
+      h("span", { class: "spacer" }),
+      isFree ? h("a", { href: "#/abonament", class: "pill", style: { color: "var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, transparent)" }, text: "genMed Pro →" }) : pill("genMed Pro ✓", { tint: "var(--success)" })),
+    h("div", { class: "row", style: { alignItems: "baseline" } },
+      h("div", { class: "footnote", style: { flex: "1" }, text: goal.reached ? `Obiectiv zilnic atins (${goal.answered}/${goal.target} grile) ✓` : `Obiectiv azi: ${goal.answered} / ${goal.target} grile` }),
+      h("a", { href: "#/setari", class: "caption", text: "Modifică" })),
+    meter(goal.fraction));
 
   const resume = unfinished ? h("a", { href: `#/test/${unfinished.id}`, class: "surface row", style: { color: "var(--text)", gap: "12px" } },
     h("span", { style: { color: "var(--accent)" } }, icon("play", 34)),
@@ -107,14 +120,16 @@ export function homeView(ctx) {
 
   return {
     title: "genMed", large: true, tab: "acasa",
-    el: h("div", { class: "stack" }, header, resume, sectionTitle("Începe"), quickGrid, dnaCard, sectionTitle("Specialități"), ...specialties,
+    el: h("div", { class: "stack" }, header, examCard, resume, sectionTitle("Începe"), quickGrid, dnaCard, sectionTitle("Specialități"), ...specialties,
       sectionTitle("Progres"), stats),
   };
 }
 
-export function chapterRow(ch, progress) {
+export function chapterRow(ch, progress, locked = false) {
   return h("div", { class: "grow" },
-    h("div", { style: { fontWeight: "500" }, text: ch.title }),
+    h("div", { class: "row", style: { gap: "6px" } },
+      h("span", { style: { fontWeight: "500" }, text: ch.title }),
+      locked ? pill("Pro", { tint: "var(--terracotta)" }) : null),
     h("div", { class: "footnote" }, `${ch.questionCount} grile`,
       progress?.seen ? ` · ${progress.seen} rezolvate, ${Math.round((100 * progress.right) / progress.seen)}% corecte` : "",
       ch.hasSummary ? " · " : "", ch.hasSummary ? pill("AI", { iconName: "sparkles", tint: "var(--text-2)", label: "are rezumat" }) : null),
@@ -127,7 +142,7 @@ export function bookView(ctx, bookID) {
   return {
     title: b?.field ?? "Carte", large: true, tab: "acasa",
     el: h("div", { class: "group" }, ctx.content.chaptersInBook(bookID).map((ch) =>
-      h("a", { href: `#/capitol/${ch.id}`, class: "cell" }, chapterRow(ch, s.perChapter.get(ch.id)), h("span", { class: "chev" }, icon("chevronRight", 16))))),
+      h("a", { href: `#/capitol/${ch.id}`, class: "cell" }, chapterRow(ch, s.perChapter.get(ch.id), ctx.content.isChapterLocked?.(ch.id) ?? false), h("span", { class: "chev" }, icon("chevronRight", 16))))),
   };
 }
 

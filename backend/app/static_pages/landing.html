@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>genMed — Pregătire modernă pentru Rezidențiat (12.310+ grile, Book-Companion &amp; UAsk AI)</title>
+  <meta name="description" content="Platforma românească de pregătire pentru Rezidențiat în stil AMBOSS × UWorld: 12.310+ grile originale verificate pe paginile reale din Kumar, Lawrence și Sinopsis, simulări 950p, ADN-ul greșelilor și UAsk AI.">
+  <link rel="stylesheet" href="/static/landing.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/">
+        <span class="mark" aria-hidden="true">GM</span>
+        <span>genMed</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigație principală">
+        <a class="hide-sm" href="#demo">Încearcă o grilă</a>
+        <a class="hide-sm" href="#functii">Funcționalități</a>
+        <a class="hide-sm" href="#preturi">Prețuri</a>
+        <a class="btn btn-primary btn-sm" href="/genmed/">Deschide aplicația</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <span class="eyebrow" id="days-left-badge">Pregătire Rezidențiat · Bibliografie oficială 2021 + Erata MS</span>
+        <h1>Stil AMBOSS × UWorld pentru Rezidențiatul din România.</h1>
+        <p class="lead">
+          12.310+ grile originale CS și CM, explicații pe fiecare variantă A–E, mod <strong>Book-Companion</strong> strict pe paginile tipărite din Kumar, Lawrence și Sinopsis, simulări de 950 de puncte și tutore <strong>UAsk AI</strong> cu citare exactă pe pagină.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/genmed/">Începe gratuit în browser</a>
+          <a class="btn btn-secondary" href="#demo">Testează o grilă live</a>
+          <a class="btn btn-secondary" href="/genmed/#/abonament">Vezi genMed Pro</a>
+        </div>
+
+        <div class="stats-strip" aria-label="Cifre cheie genMed">
+          <div class="stat-box">
+            <strong id="stat-questions">12.310</strong>
+            <span>Grile originale CS &amp; CM cu explicații A–E</span>
+          </div>
+          <div class="stat-box">
+            <strong id="stat-chapters">39</strong>
+            <span>Capitole din Kumar, Lawrence &amp; Sinopsis</span>
+          </div>
+          <div class="stat-box">
+            <strong>950 pct</strong>
+            <span>Simulări oficiale + proiecție pe specialități</span>
+          </div>
+          <div class="stat-box">
+            <strong>Web + iOS</strong>
+            <span>Sincronizare cloud &amp; export Anki (.tsv)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="demo">
+      <div class="wrap">
+        <span class="tag warm">Demo interactiv · Punctaj oficial CM (5 pct)</span>
+        <h2>Încearcă o grilă în stilul genMed chiar acum</h2>
+        <p class="muted m0">Selectează între 2 și 4 variante (Complement Multiplu) și verifică corectura pe fiecare opțiune cu trimitere exactă la manualul tipărit.</p>
+
+        <div class="card demo-card">
+          <div class="demo-meta">
+            <span class="tag m0">Complement Multiplu (CM · 5 pct)</span>
+            <span class="fs13 muted">Kumar &amp; Clark · Cap. 8 Sepsis · p. 199</span>
+          </div>
+          <div class="demo-stem">
+            Care dintre următoarele criterii fac parte din scorul clinic rapid qSOFA utilizat la patul pacientului pentru identificarea rapidă a pacienților cu risc crescut de evoluție nefavorabilă în sepsis?
+          </div>
+          <div class="demo-opts">
+            <button type="button" class="demo-opt" data-letter="A">
+              <span class="demo-letter">A</span>
+              <span>Frecvența respiratorie ≥ 22 respirații/minut</span>
+            </button>
+            <button type="button" class="demo-opt" data-letter="B">
+              <span class="demo-letter">B</span>
+              <span>Tensiunea arterială sistolică ≤ 120 mmHg</span>
+            </button>
+            <button type="button" class="demo-opt" data-letter="C">
+              <span class="demo-letter">C</span>
+              <span>Alterarea statusului mental (scor Glasgow &lt; 15)</span>
+            </button>
+            <button type="button" class="demo-opt" data-letter="D">
+              <span class="demo-letter">D</span>
+              <span>Tensiunea arterială sistolică ≤ 100 mmHg</span>
+            </button>
+            <button type="button" class="demo-opt" data-letter="E">
+              <span class="demo-letter">E</span>
+              <span>Lactat seric &gt; 2 mmol/L la determinarea arterială</span>
+            </button>
+          </div>
+          <div class="demo-actions">
+            <button type="button" class="btn btn-primary" id="demo-check">Verifică răspunsul</button>
+            <button type="button" class="btn btn-secondary" id="demo-reset">Resetează</button>
+            <a class="mla fw600" href="/genmed/#/setup/practice">Continuă cu 12.310+ grile →</a>
+          </div>
+          <div class="demo-result" id="demo-result" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="functii">
+      <div class="wrap">
+        <span class="tag">Construit pentru randament real la examen</span>
+        <h2>Tot ce ai nevoie, fără zgomot și fără cărți piratate</h2>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Book-Companion pe pagini reale</h3>
+            <p>Alegi exact paginile citite azi din manualul tipărit (ex. p. 195–210) și primești ghid de subliniere, carduri de concept și grile strict din acele pagini.</p>
+          </article>
+          <article class="card">
+            <h3>Simulări 950p + „Unde intri azi?”</h3>
+            <p>Format oficial 50 CS + 150 CM, cronometru de 4 ore și proiecție instant pe specialități și centre universitare (București, Cluj, Iași, Timișoara, Tg. Mureș).</p>
+          </article>
+          <article class="card">
+            <h3>ADN-ul greșelilor (Mistake-DNA)</h3>
+            <p>Identifică automat dacă pierzi puncte prin over-selection la CM, under-selection, capcane de negație sau praguri numerice și calculează capitolele cu ROI maxim.</p>
+          </article>
+          <article class="card">
+            <h3>UAsk AI ancorat în bibliografie</h3>
+            <p>Tutore medical AI care răspunde concis în română și indică pagina exactă din Kumar, Lawrence sau Sinopsis unde poți verifica fiecare valoare prag.</p>
+          </article>
+          <article class="card">
+            <h3>Cifre, Doze &amp; Active Recall</h3>
+            <p>Antrenor rapid pentru praguri clinice, scoruri și tabele (167+ drill-uri), completări de fraze (Cloze) și Active Recall cu evaluare automată.</p>
+          </article>
+          <article class="card">
+            <h3>Web PWA + iOS nativ + Export Anki</h3>
+            <p>Înveți pe laptop, iPhone sau iPad cu sincronizare cloud în timp real, flashcarduri SM-2 încorporate și export într-un click către Anki (.tsv).</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="preturi">
+      <div class="wrap">
+        <span class="tag warm">Preț dinamic Countdown · Fără abonamente capcană</span>
+        <h2>Plătești corect, pe măsura timpului rămas până la examen</h2>
+        <div class="grid-2">
+          <div class="card">
+            <span class="tag">Gratuit</span>
+            <h3>genMed Free</h3>
+            <div class="price-big">0 RON</div>
+            <p>Perfect pentru a testa platforma pe capitole reale de examen.</p>
+            <ul class="check-list">
+              <li>Capitole preview complet funcționale (Sepsis &amp; ATI)</li>
+              <li>Mod Book-Companion, Cifre &amp; Tabele și Active Recall</li>
+              <li>5 întrebări UAsk AI / zi</li>
+              <li>Sincronizare cloud Web ↔ iOS și export Anki</li>
+            </ul>
+            <a class="btn btn-secondary w100" href="/genmed/">Deschide gratuit</a>
+          </div>
+
+          <div class="card featured">
+            <span class="tag warm">Recomandat · Scade zilnic</span>
+            <h3>Season Pass &amp; Pro Lunar</h3>
+            <div class="price-big" id="season-price">349 RON</div>
+            <p id="season-sub">Plată unică până la examen · sau <strong id="monthly-price">59 RON / lună</strong></p>
+            <ul class="check-list">
+              <li>Acces nelimitat la toate cele 39 de capitole (12.310+ grile)</li>
+              <li>Simulări oficiale 950p nelimitate + proiecție pe centre</li>
+              <li>80 întrebări UAsk AI / zi cu citări exacte pe pagină</li>
+              <li>Un singur abonament activ pe Web și iOS</li>
+            </ul>
+            <a class="btn btn-primary w100" href="/genmed/#/abonament">Activează genMed Pro</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <strong class="text-strong">genMed</strong> — Instrument educațional original pentru examenul de Rezidențiat (România).
+          <div class="mt6">
+            Operator: <em>[Denumire SRL/PFA · CUI ROXXXXXXXX · JXX/XXXX/2026 · Sediu social]</em> · Contact: <a href="mailto:contact@genmed.ro">contact@genmed.ro</a>
+          </div>
+          <div class="footer-links">
+            <a href="/genmed/">Aplicația Web</a>
+            <a href="/termeni">Termeni și condiții</a>
+            <a href="/confidentialitate">Politica de confidențialitate (GDPR)</a>
+            <a href="/genmed/#/surse">Bibliografie și metodologie</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="anpc-badges" aria-label="Protecția consumatorilor ANPC SAL și SOL">
+        <a class="anpc-pill" href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener noreferrer">
+          <span class="anpc-badge-tag">ANPC · SAL</span>
+          <span>Soluționarea Alternativă a Litigiilor</span>
+        </a>
+        <a class="anpc-pill" href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener noreferrer">
+          <span class="anpc-badge-tag">UE · SOL</span>
+          <span>Soluționarea Online a Litigiilor</span>
+        </a>
+      </div>
+
+      <p class="mt16 fs12">
+        Avertisment: genMed este exclusiv un instrument educațional de pregătire pentru examen și nu oferă sfaturi medicale, diagnostic sau tratament. Aplicația nu distribuie textul manualelor protejate prin drepturi de autor; toate referințele indică exclusiv numerele de pagină din bibliografia oficială a Ministerului Sănătății.
+      </p>
+    </div>
+  </footer>
+  <script src="/static/landing.js" defer></script>
+</body>
+</html>

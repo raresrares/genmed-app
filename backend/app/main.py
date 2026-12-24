@@ -13,6 +13,7 @@ from .rag import rag_engine
 from .routers import admin_ui, ai, auth, billing, content, sync
 
 logger = logging.getLogger("genmed")
+STATIC_PAGES_DIR = Path(__file__).resolve().parent / "static_pages"
 
 GENMED_CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
@@ -53,7 +54,7 @@ async def security_headers(request: Request, call_next):
     res.headers.setdefault("X-Content-Type-Options", "nosniff")
     res.headers.setdefault("Referrer-Policy", "no-referrer")
     res.headers.setdefault("X-Frame-Options", "DENY")
-    if request.url.path.startswith("/genmed"):
+    if request.url.path.startswith("/genmed") or request.url.path in ("/", "/termeni", "/confidentialitate"):
         res.headers.setdefault("Content-Security-Policy", GENMED_CSP)
     return res
 
@@ -85,8 +86,29 @@ def health():
 
 
 @app.get("/")
-def root_redirect():
+def landing_page():
+    target = STATIC_PAGES_DIR / "landing.html"
+    if target.is_file():
+        return FileResponse(target, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
     return RedirectResponse(url="/genmed/", status_code=302)
+
+
+@app.get("/termeni")
+def terms_page():
+    return FileResponse(STATIC_PAGES_DIR / "termeni.html", media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/confidentialitate")
+def privacy_page():
+    return FileResponse(STATIC_PAGES_DIR / "confidentialitate.html", media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/static/{filename}")
+def serve_landing_asset(filename: str):
+    target = (STATIC_PAGES_DIR / filename).resolve()
+    if not target.is_file() or not target.is_relative_to(STATIC_PAGES_DIR.resolve()) or target.suffix not in (".css", ".js", ".svg", ".png"):
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return FileResponse(target, headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/genmed")

@@ -433,3 +433,28 @@ export function relative(ms, now = Date.now()) {
   if (abs < 86400) return rtf.format(Math.round(s / 3600), "hour");
   return rtf.format(Math.round(s / 86400), "day");
 }
+
+// ---------------------------------------------------------------- Exam countdown & daily goal
+
+export const DEFAULT_EXAM_DATE = "2027-11-14";
+export const DEFAULT_DAILY_GOAL = 50;
+
+/** Days remaining until the Romanian Rezidențiat exam date. Pure, unit-tested. */
+export function examCountdown(examDateIso = DEFAULT_EXAM_DATE, now = Date.now()) {
+  const parsed = Date.parse(`${examDateIso}T09:00:00Z`);
+  if (!Number.isFinite(parsed)) return { examDate: DEFAULT_EXAM_DATE, daysLeft: 0 };
+  const daysLeft = Math.max(0, Math.ceil((parsed - now) / 86_400_000));
+  return { examDate: examDateIso, daysLeft };
+}
+
+/** Progress toward the student's daily question goal. */
+export function dailyGoalProgress(answeredToday, target = DEFAULT_DAILY_GOAL) {
+  const safeTarget = Math.max(5, Math.min(500, Math.round(Number(target) || DEFAULT_DAILY_GOAL)));
+  const answered = Math.max(0, Math.floor(Number(answeredToday) || 0));
+  return {
+    answered,
+    target: safeTarget,
+    fraction: Math.min(1, answered / safeTarget),
+    reached: answered >= safeTarget,
+  };
+}

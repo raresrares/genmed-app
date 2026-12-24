@@ -195,4 +195,58 @@ test("testsHub, setupView, flashcards decksView, and settingsView render and cre
 
   const acct = await accountView(ctx);
   assert.ok(acct.el.textContent.includes("Autentific") || acct.el.textContent.includes("Cont"));
+  assert.ok(acct.el.textContent.includes("Ai uitat parola?"));
+});
+
+test("upgradeView renders live Countdown Season Pass, enforces OUG 34/2014 checkbox, and triggers checkout", async () => {
+  const { upgradeView } = await import("../js/views/upgrade.js");
+  const { Community } = await import("../js/community.js");
+  const ctx = await makeTestContext();
+  const calls = [];
+  ctx.community = new Community(ctx.data, {
+    fetchImpl: async (path, init) => {
+      calls.push({ method: init.method, path, body: init.body ? JSON.parse(init.body) : null });
+      if (path === "/api/v1/billing/pricing") {
+        return { ok: true, status: 200, headers: new Headers(), json: async () => ({ exam_date: "2027-11-14", days_left: 320, monthly_ron: 59, season_ron: 399, currency: "RON" }) };
+      }
+      if (path === "/api/v1/billing/checkout") {
+        return { ok: true, status: 200, headers: new Headers(), json: async () => ({ mode: "unconfigured", amount_ron: 399, message: "Stripe test OK" }) };
+      }
+      return { ok: false, status: 404, headers: new Headers(), json: async () => ({}) };
+    },
+  });
+  ctx.community.user = { id: 4, name: "rares" };
+
+  const view = await upgradeView(ctx, new URLSearchParams());
+  assert.equal(view.title, "genMed Pro");
+  assert.ok(view.el.textContent.includes("399 RON"));
+  assert.ok(view.el.textContent.includes("320 zile până la Rezidențiat"));
+
+  // Checkout button disabled until OUG 34/2014 checkbox is ticked
+  const submitBefore = view.el.byTestId("checkout-submit");
+  assert.equal(submitBefore.disabled, true);
+
+  const cb = view.el.byTestId("oug34-checkbox");
+  cb.checked = true;
+  cb.dispatchEvent({ type: "change" });
+  const submitAfter = view.el.byTestId("checkout-submit");
+  assert.equal(submitAfter.disabled, false);
+
+  submitAfter.click();
+  await new Promise((r) => setTimeout(r, 15));
+  const checkoutCall = calls.find((c) => c.path === "/api/v1/billing/checkout");
+  assert.ok(checkoutCall);
+  assert.equal(checkoutCall.body.plan, "pro_season");
+  assert.equal(checkoutCall.body.accepted_oug34_waiver, true);
+  assert.ok(view.el.textContent.includes("Stripe test OK"));
+});
+
+test("homeView displays exam countdown and daily goal progress", async () => {
+  const ctx = await makeTestContext();
+  await ctx.data.setKV("study.dailyGoal", 40);
+  const home = homeView(ctx);
+  const card = home.el.byTestId("home-countdown");
+  assert.ok(card);
+  assert.ok(card.textContent.includes("zile până la Rezidențiat"));
+  assert.ok(card.textContent.includes("0 / 40 grile"));
 });

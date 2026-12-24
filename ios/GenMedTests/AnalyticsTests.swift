@@ -140,4 +140,17 @@ struct ChapterBreakdownAndFilterTests {
         ]
         #expect(CompanionFilter.concepts(concepts, from: 1080, to: 1085).map(\.id) == ["k1"])
     }
+
+    @Test func examCountdownAndDailyGoalCalculateCleanly() {
+        let now = ISO8601DateFormatter().date(from: "2027-11-04T09:00:00Z")!
+        #expect(ExamCountdown.daysLeft(examDate: "2027-11-14", now: now) == 10)
+        #expect(ExamCountdown.daysLeft(examDate: "2027-11-01", now: now) == 0)
+
+        let p1 = DailyGoal.progress(answeredToday: 25, target: 50)
+        #expect(p1.fraction == 0.5 && !p1.reached)
+        let p2 = DailyGoal.progress(answeredToday: 65, target: 50)
+        #expect(p2.fraction == 1.0 && p2.reached)
+        let p3 = DailyGoal.progress(answeredToday: -5, target: 0)
+        #expect(p3.answered == 0 && p3.target == 5)
+    }
 }

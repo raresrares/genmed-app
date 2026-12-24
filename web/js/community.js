@@ -57,6 +57,7 @@ export class Community {
     this.user = null;
     this.serverAI = null;
     this.entitlement = { tier: "free", expires_at: null };
+    this.content = null;
     this.syncing = false;
     this.lastError = null;
     this.listeners = new Set();
@@ -78,18 +79,39 @@ export class Community {
       this.serverAI = me.llm ?? null;
       this.entitlement = me.entitlement ?? { tier: "free", expires_at: null };
       this.lastError = null;
+      if (this.entitlement.tier !== "free" && this.content?.reloadUnlocked) {
+        this.content.reloadUnlocked().catch(() => {});
+      }
     } catch (e) {
       this.lastError = e.message;
     }
     this.emit();
   }
 
-  async signIn(name, password, register) {
-    const res = await this._api("POST", register ? "/api/register" : "/api/login", { name, password });
-    this.user = { id: res.id, name: res.name };
-    log("network", "info", "Signed in to community server");
+  async signIn(name, password, register, email = null) {
+    const body = { name, password };
+    if (register && email && String(email).trim()) body.email = String(email).trim();
+    const res = await this._api("POST", register ? "/api/register" : "/api/login", body);
+    this.user = { id: res.id, name: res.name, email: res.email ?? null };
+    log("network", "info", "Signed in to genMed server");
     await this.refresh();
     await this.sync();
+  }
+
+  async forgotPassword(email) {
+    return this._api("POST", "/api/v1/auth/forgot-password", { email: String(email).trim() });
+  }
+
+  async resetPassword(token, newPassword) {
+    return this._api("POST", "/api/v1/auth/reset-password", { token: String(token).trim(), new_password: newPassword });
+  }
+
+  async fetchPricing() {
+    return this._api("GET", "/api/v1/billing/pricing");
+  }
+
+  async createCheckout(plan, acceptedOug34Waiver) {
+    return this._api("POST", "/api/v1/billing/checkout", { plan, accepted_oug34_waiver: !!acceptedOug34Waiver });
   }
 
   async signOut() {

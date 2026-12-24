@@ -5,7 +5,12 @@ import { log } from "./diagnostics.js";
 
 export const SUPPORTED_FORMAT = 2;
 
-export class ContentError extends Error {}
+export class ContentError extends Error {
+  constructor(message, extra = {}) {
+    super(message);
+    Object.assign(this, extra);
+  }
+}
 
 const LETTER_SET = new Set(LETTERS);
 
@@ -47,6 +52,7 @@ export class ContentStore {
     this.chapterCache = new Map();
     this.questionFilesLoaded = new Set();
     this.questionFilePromises = new Map();
+    this.lockedChapters = new Set();
     this.lexiconPromise = null;
     this.cutoffsPromise = null;
   }
@@ -59,7 +65,12 @@ export class ContentStore {
     } catch (e) {
       throw new ContentError(`Conținutul nu a putut fi descărcat (${e.message}). Verifică conexiunea la server.`);
     }
-    if (!res.ok) throw new ContentError(`Lipsește fișierul de conținut „${name}.json” (HTTP ${res.status}).`);
+    if (res.status === 402) {
+      let body = null;
+      try { body = await res.json(); } catch { /* ignore */ }
+      throw new ContentError(body?.error ?? "Capitol disponibil în genMed Pro.", { status: 402, code: "pro_required", chapter: body?.chapter });
+    }
+    if (!res.ok) throw new ContentError(`Lipsește fișierul de conținut „${name}.json” (HTTP ${res.status}).`, { status: res.status });
     try { return await res.json(); } catch { throw new ContentError(`Fișierul de conținut „${name}.json” este deteriorat.`); }
   }
 
@@ -98,15 +109,36 @@ export class ContentStore {
             ids.push(q.id);
           }
           this.byChapter.set(cid, ids);
+          this.lockedChapters.delete(cid);
           this.questionFilesLoaded.add(cid);
         }).catch((e) => {
           this.questionFilePromises.delete(cid);
+          if (e?.status === 402 || e?.code === "pro_required") {
+            this.lockedChapters.add(cid);
+            this.byChapter.set(cid, []);
+            this.questionFilesLoaded.add(cid);
+            return;
+          }
           throw e;
         });
         this.questionFilePromises.set(cid, p);
       }
       return this.questionFilePromises.get(cid);
     }));
+  }
+
+  isChapterLocked(cid) { return this.lockedChapters.has(cid); }
+
+  /** Re-fetches previously paywall-locked chapters after a user signs in or activates Pro. */
+  async reloadUnlocked() {
+    if (!this.lockedChapters.size) return;
+    const ids = [...this.lockedChapters];
+    for (const cid of ids) {
+      this.lockedChapters.delete(cid);
+      this.questionFilesLoaded.delete(cid);
+      this.chapterCache.delete(cid);
+    }
+    await this.ensureQuestions(ids);
   }
 
   get chapters() { return this.index?.chapters ?? []; }

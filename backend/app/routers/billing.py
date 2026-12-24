@@ -41,6 +41,8 @@ def compute_season_price(today: dt.date | None = None) -> dict:
             "questions_per_day": None,
             "ai_per_day": settings.pro_ai_daily_limit,
         },
+        "paywall_enforced": bool(settings.enforce_content_paywall),
+        "free_chapters": sorted(c.strip() for c in (settings.free_preview_chapters or "c0,c13").split(",") if c.strip()),
     }
 
 
@@ -75,8 +77,8 @@ def create_checkout(body: CheckoutBody, user: User = Depends(get_current_user), 
     # Create Stripe Checkout Session via REST API (no heavy SDK needed)
     data = {
         "mode": "subscription" if body.plan == "pro_monthly" else "payment",
-        "success_url": f"{settings.public_base_url}/genmed/#/setari?checkout=success",
-        "cancel_url": f"{settings.public_base_url}/genmed/#/setari?checkout=cancel",
+        "success_url": f"{settings.public_base_url}/genmed/#/abonament?checkout=success",
+        "cancel_url": f"{settings.public_base_url}/genmed/#/abonament?checkout=cancel",
         "client_reference_id": str(user.id),
         "metadata[user_id]": str(user.id),
         "metadata[plan]": body.plan,

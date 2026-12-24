@@ -74,3 +74,39 @@ test("Format v2 loads lazy per-chapter question files without raw book evidence"
   assert.equal(bankRecord(s.questions.get("q-v2")).hint, "Indiciu");
   assert.deepEqual(bankRecord(s.questions.get("q-v2")).printedPages, [1082]);
 });
+
+test("Format v2 handles HTTP 402 paywall gracefully on startup and unlocks after reloadUnlocked", async () => {
+  const idx2 = {
+    format: 2, version: "v2pw", builtAt: "2026-12-24T00:00:00Z",
+    books: [{ id: "Kumar", title: "Kumar & Clark", short: "Kumar", field: "Medicină internă" }],
+    chapters: [
+      { id: "c0", book: "Kumar", title: "Cap. 10. ATI", pageFrom: 1, pageTo: 10, questionCount: 1 },
+      { id: "c7", book: "Kumar", title: "Cap. 30. Cardiologie", pageFrom: 1045, pageTo: 1128, questionCount: 1 },
+    ],
+  };
+  let isPro = false;
+  const s = new ContentStore("content/", async (url) => {
+    const key = url.replace(/^content\/|\.json.*$/g, "");
+    if (key === "content-index") return { ok: true, status: 200, json: async () => idx2 };
+    if (key === "content-questions-c0") return { ok: true, status: 200, json: async () => [question("q0", { chapter: "c0" })] };
+    if (key === "content-questions-c7") {
+      if (!isPro) return { ok: false, status: 402, json: async () => ({ error: "Capitol Pro", code: "pro_required", chapter: "c7" }) };
+      return { ok: true, status: 200, json: async () => [question("q7", { chapter: "c7" })] };
+    }
+    if (key === "content-chapter-c7" && !isPro) {
+      return { ok: false, status: 402, json: async () => ({ error: "Capitol Pro", code: "pro_required", chapter: "c7" }) };
+    }
+    return { ok: false, status: 404 };
+  });
+
+  await s.load();
+  assert.equal(s.questions.size, 1);
+  assert.equal(s.isChapterLocked("c0"), false);
+  assert.equal(s.isChapterLocked("c7"), true);
+  await assert.rejects(s.chapter("c7"), (e) => e instanceof ContentError && e.status === 402 && e.code === "pro_required");
+
+  isPro = true;
+  await s.reloadUnlocked();
+  assert.equal(s.isChapterLocked("c7"), false);
+  assert.equal(s.questions.size, 2);
+});

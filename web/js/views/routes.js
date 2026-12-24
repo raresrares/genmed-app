@@ -13,6 +13,7 @@ import { notesView } from "./notes.js";
 import { decksView, deckView, cardStudyView } from "./flashcards.js";
 import { myQuestionsView } from "./questions.js";
 import { settingsView, accountView, dataView, diagnosticsView } from "./settings.js";
+import { upgradeView } from "./upgrade.js";
 import { disclaimerView, privacyView, sourcesView } from "./legal.js";
 
 const route = (path, tab, view) => ({ pattern: new RegExp(`^${path.replace(/:\w+/g, "([^/]+)")}$`), tab, view });
@@ -45,6 +46,7 @@ export const routes = [
   route("/repetitie", "flashcarduri", cardStudyView),
 
   route("/setari", "setari", settingsView),
+  route("/abonament", "setari", upgradeView),
   route("/avertisment", "setari", disclaimerView),
   route("/confidentialitate", "setari", privacyView),
   route("/cont", "setari", accountView),

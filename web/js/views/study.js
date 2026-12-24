@@ -29,7 +29,9 @@ export function studyHub(ctx) {
           href: `#/capitol/${c.id}`,
           title: c.title,
           subtitle: `p. ${c.pageFrom}–${c.pageTo} · ${c.questionCount} grile${c.estRealExamHits ? ` · ~${c.estRealExamHits} apariții Rezi` : ""}`,
-          detail: c.yieldTier === "hot" ? h("span", { class: "yield-hot", text: "High-Yield" }) : null,
+          detail: content.isChapterLocked?.(c.id)
+            ? pill("Pro", { tint: "var(--terracotta)" })
+            : (c.yieldTier === "hot" ? h("span", { class: "yield-hot", text: "High-Yield" }) : null),
         })))))),
   };
 }

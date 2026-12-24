@@ -11,9 +11,11 @@ final class CommunityService {
     private(set) var accountName: String?
     private(set) var isSyncing = false
     private(set) var lastSync: Date?
+    private(set) var lastCloudSync: Date?
     private(set) var lastError: String?
     /// Whether the server offers model-based recall grading (its own local LLM).
     private(set) var serverAI: API.Me.LLM?
+    private(set) var entitlement: API.EntitlementInfo?
 
     let enabled: Bool
     @ObservationIgnored private let keychain: any TokenStorage
@@ -23,6 +25,9 @@ final class CommunityService {
     private static let serverKey = "community.serverURL"
     private static let accountKey = "community.account"
     private static let lastSyncKey = "community.lastSync"
+    private static let cloudCursorKey = "cloud.cursor"
+    private static let cloudLastPushKey = "cloud.lastPushAt"
+    private static let cloudLastSyncKey = "cloud.lastSync"
     private static let tokenAccount = "session-token"
 
     init(config: AppConfig = .current, keychain: any TokenStorage = KeychainStore(), defaults: UserDefaults = .standard,
@@ -34,10 +39,12 @@ final class CommunityService {
         serverURL = defaults.string(forKey: Self.serverKey).flatMap(ServerAddress.validate) ?? config.defaultServerURL
         accountName = defaults.string(forKey: Self.accountKey)
         lastSync = defaults.object(forKey: Self.lastSyncKey) as? Date
+        lastCloudSync = defaults.object(forKey: Self.cloudLastSyncKey) as? Date
         if accountName != nil, keychain.read(Self.tokenAccount) == nil { accountName = nil }
     }
 
     var isSignedIn: Bool { accountName != nil && token != nil }
+    var isProOnServer: Bool { (entitlement?.tier ?? "free") != "free" }
 
     private var token: String? { keychain.read(Self.tokenAccount) }
 
@@ -62,9 +69,9 @@ final class CommunityService {
         }
     }
 
-    func signIn(name: String, password: String, register: Bool) async throws {
+    func signIn(name: String, password: String, register: Bool, email: String? = nil) async throws {
         let client = try api(authenticated: false)
-        let session = register ? try await client.register(name: name, password: password)
+        let session = register ? try await client.register(name: name, password: password, email: email)
                                : try await client.login(name: name, password: password)
         guard keychain.write(session.token, for: Self.tokenAccount) else {
             throw APIError.invalidResponse("nu am putut salva sesiunea în Keychain")
@@ -72,8 +79,23 @@ final class CommunityService {
         accountName = session.name
         defaults.set(session.name, forKey: Self.accountKey)
         lastError = nil
-        AppLog.network.info("Signed in to community server")
+        AppLog.network.info("Signed in to genMed server")
         await refreshServerInfo()
+    }
+
+    func forgotPassword(email: String) async throws -> API.ForgotResponse {
+        try await api(authenticated: false).forgotPassword(email: email.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    func resetPassword(token: String, newPassword: String) async throws {
+        try await api(authenticated: false).resetPassword(
+            token: token.trimmingCharacters(in: .whitespacesAndNewlines),
+            newPassword: newPassword
+        )
+    }
+
+    func fetchPricing() async throws -> API.PricingInfo {
+        try await api(authenticated: false).pricing()
     }
 
     func signOut() async {
@@ -100,6 +122,7 @@ final class CommunityService {
         keychain.delete(Self.tokenAccount)
         accountName = nil
         serverAI = nil
+        entitlement = nil
         defaults.removeObject(forKey: Self.accountKey)
     }
 
@@ -109,10 +132,104 @@ final class CommunityService {
             let me = try await api().me()
             if me.user == nil { signOutLocally(); return }
             serverAI = me.llm
+            entitlement = me.entitlement
         } catch APIError.unauthorized {
             signOutLocally()
         } catch {
             serverAI = nil
+        }
+    }
+
+    /// Bi-directional Cloud Sync of study progress (notes, decks, cards, events) via POST /api/v1/sync.
+    /// Runs independently of the UGC `community.enabled` flag so all signed-in iOS users can sync with Web.
+    func syncCloudProgress(context: ModelContext) async throws {
+        guard isSignedIn, !isSyncing else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+
+        let cursor = defaults.integer(forKey: Self.cloudCursorKey)
+        let lastPush = defaults.double(forKey: Self.cloudLastPushKey)
+        var changes: [API.SyncChangeDTO] = []
+
+        for note in try context.fetch(FetchDescriptor<Note>()) where note.updatedAt.timeIntervalSince1970 >= lastPush - 1 {
+            var payload: [String: String] = [
+                "id": note.id.uuidString,
+                "title": note.title,
+                "body": note.body,
+            ]
+            if let ch = note.chapterID { payload["chapterID"] = ch }
+            if let pg = note.page { payload["page"] = String(pg) }
+            changes.append(API.SyncChangeDTO(
+                store: "notes",
+                record_id: note.id.uuidString,
+                payload: payload,
+                deleted: false,
+                updated_at: note.updatedAt.timeIntervalSince1970
+            ))
+        }
+
+        for deck in try context.fetch(FetchDescriptor<Deck>()) where deck.createdAt.timeIntervalSince1970 >= lastPush - 1 {
+            changes.append(API.SyncChangeDTO(
+                store: "decks",
+                record_id: deck.id.uuidString,
+                payload: ["id": deck.id.uuidString, "name": deck.name],
+                deleted: false,
+                updated_at: deck.createdAt.timeIntervalSince1970
+            ))
+        }
+
+        for ev in try context.fetch(FetchDescriptor<StudyEvent>()) where ev.at.timeIntervalSince1970 >= lastPush - 1 {
+            let ts = ev.at.timeIntervalSince1970
+            changes.append(API.SyncChangeDTO(
+                store: "events",
+                record_id: "ev-\(Int(ts * 1000))-\(ev.kindRaw)",
+                payload: ["kind": ev.kindRaw, "at": String(Int(ts * 1000))],
+                deleted: false,
+                updated_at: ts
+            ))
+        }
+
+        do {
+            let res = try await api().syncDelta(sinceCursor: cursor, changes: Array(changes.prefix(500)))
+            // Merge remote notes pulled from Web / other devices
+            if let remoteChanges = res.changes, !remoteChanges.isEmpty {
+                let existingNotes = Dictionary(uniqueKeysWithValues: (try context.fetch(FetchDescriptor<Note>())).map { ($0.id.uuidString, $0) })
+                for rc in remoteChanges where rc.store == "notes" {
+                    if rc.deleted, let existing = existingNotes[rc.record_id] {
+                        context.delete(existing)
+                    } else if !rc.deleted, let p = rc.payload {
+                        let title = p["title"] ?? ""
+                        let body = p["body"] ?? ""
+                        if let existing = existingNotes[rc.record_id] {
+                            if rc.updated_at > existing.updatedAt.timeIntervalSince1970 {
+                                existing.title = title
+                                existing.body = body
+                                existing.updatedAt = Date(timeIntervalSince1970: rc.updated_at)
+                            }
+                        } else if let uid = UUID(uuidString: rc.record_id), !title.isEmpty || !body.isEmpty {
+                            let n = Note(title: title, body: body, chapterID: p["chapterID"], page: p["page"].flatMap(Int.init),
+                                         now: Date(timeIntervalSince1970: rc.updated_at))
+                            n.id = uid
+                            context.insert(n)
+                        }
+                    }
+                }
+                try context.save()
+            }
+
+            let now = Date.now
+            defaults.set(res.cursor, forKey: Self.cloudCursorKey)
+            defaults.set(now.timeIntervalSince1970, forKey: Self.cloudLastPushKey)
+            defaults.set(now, forKey: Self.cloudLastSyncKey)
+            lastCloudSync = now
+            lastError = nil
+        } catch APIError.unauthorized {
+            signOutLocally()
+            lastError = APIError.unauthorized.localizedDescription
+            throw APIError.unauthorized
+        } catch {
+            lastError = (error as? APIError)?.localizedDescription ?? error.localizedDescription
+            throw error
         }
     }
 

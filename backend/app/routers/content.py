@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,7 +16,12 @@ from ..security import client_ip, get_admin_user, get_optional_user, store, user
 
 router = APIRouter(tags=["content"])
 
-FREE_PREVIEW_CHAPTERS = {"c13", "c0"}  # Cap 8 Sepsis & Cap 10 ATI free preview chapters
+FREE_PREVIEW_CHAPTERS = {"c13", "c0"}  # Default Cap 8 Sepsis & Cap 10 ATI free preview chapters
+
+
+def free_chapters_set() -> set[str]:
+    parsed = {c.strip() for c in (settings.free_preview_chapters or "").split(",") if c.strip()}
+    return parsed or set(FREE_PREVIEW_CHAPTERS)
 
 
 @router.get("/api/paragraphs")
@@ -26,6 +32,17 @@ def paragraphs_removed():
         status_code=410,
         detail="Textul integral al manualelor nu este distribuit în aplicație. Folosește Book-Companion cu manualul tipărit.",
     )
+
+
+@router.get("/api/v1/content/access")
+def content_access(user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    tier, expires_at = user_entitlement(db, user)
+    return {
+        "tier": tier,
+        "expires_at": expires_at,
+        "paywall_enforced": bool(settings.enforce_content_paywall),
+        "free_chapters": sorted(free_chapters_set()),
+    }
 
 
 @router.get("/genmed/content/{filename}")
@@ -44,9 +61,26 @@ def serve_content_file(
         raise HTTPException(status_code=404, detail="Fișier de conținut lipsă.")
 
     tier, _ = user_entitlement(db, user)
-    # Soft gating header for clients; hard paywall toggleable via ENFORCE_CONTENT_PAYWALL in production
+    free_set = free_chapters_set()
+    chapter_match = re.fullmatch(r"content-(?:questions|chapter)-([a-z0-9-]+)\.json", filename)
+    is_gated_chapter = bool(chapter_match and chapter_match.group(1) not in free_set)
+
+    if settings.enforce_content_paywall and is_gated_chapter and tier == "free":
+        return JSONResponse(
+            status_code=402,
+            content={
+                "error": "Capitol disponibil în genMed Pro. Activează abonamentul pentru acces la toate cele 39 de capitole.",
+                "code": "pro_required",
+                "chapter": chapter_match.group(1),
+            },
+            headers={"X-GenMed-Tier": tier, "Cache-Control": "no-store", "Vary": "Cookie, Authorization"},
+        )
+
     response.headers["X-GenMed-Tier"] = tier
-    if "v=" in str(request.url.query):
+    if settings.enforce_content_paywall and is_gated_chapter:
+        response.headers["Cache-Control"] = "private, max-age=3600"
+        response.headers["Vary"] = "Cookie, Authorization"
+    elif "v=" in str(request.url.query):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     else:
         response.headers["Cache-Control"] = "no-cache"

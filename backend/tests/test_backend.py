@@ -329,3 +329,123 @@ def test_sync_tombstones_and_anonymous_reports_and_admin_ui():
         db.commit()
     st = client.get("/api/v1/admin/stats", headers=hdr)
     assert st.status_code == 200 and st.json()["reports_by_status"].get("open", 0) >= 1
+
+
+def test_landing_and_legal_pages_served_with_strict_csp():
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]
+    assert "anpc.ro/ce-este-sal" in r.text and "ec.europa.eu/consumers/odr" in r.text
+    assert "script-src 'self'" in r.headers.get("content-security-policy", "")
+
+    for path, needle in [
+        ("/termeni", "OUG nr. 34/2014"),
+        ("/confidentialitate", "GDPR"),
+        ("/static/landing.css", "--accent"),
+        ("/static/landing.js", "/api/v1/billing/pricing"),
+    ]:
+        res = client.get(path)
+        assert res.status_code == 200 and needle in res.text
+
+    assert client.get("/static/..%2Fmain.py").status_code == 404
+
+
+def test_content_paywall_enforced_blocks_free_allows_preview_and_pro():
+    from app.config import settings
+    from app.models import Entitlement
+
+    free_u = register_native("paywall_free", "pfree@umf.ro")
+    pro_u = register_native("paywall_pro", "ppro@umf.ro")
+    with SessionLocal() as db:
+        ent = db.get(Entitlement, pro_u["id"])
+        ent.tier = "pro_season"
+        ent.expires_at = time.time() + 86400 * 30
+        db.commit()
+
+    prev = settings.enforce_content_paywall
+    settings.enforce_content_paywall = True
+    try:
+        # Access introspection
+        acc = client.get("/api/v1/content/access").json()
+        assert acc["paywall_enforced"] is True and "c0" in acc["free_chapters"]
+
+        # Free user / anonymous: preview chapter + index allowed, locked chapter returns 402
+        free_hdr = {"Authorization": f"Bearer {free_u['access_token']}"}
+        assert client.get("/genmed/content/content-index.json", headers=free_hdr).status_code == 200
+        assert client.get("/genmed/content/content-questions-c0.json", headers=free_hdr).status_code == 200
+        locked = client.get("/genmed/content/content-questions-c7.json", headers=free_hdr)
+        assert locked.status_code == 402
+        assert locked.json()["code"] == "pro_required" and locked.json()["chapter"] == "c7"
+        assert client.get("/genmed/content/content-chapter-c7.json", headers=free_hdr).status_code == 402
+
+        # Pro user unlocks gated chapters with private caching
+        pro_hdr = {"Authorization": f"Bearer {pro_u['access_token']}"}
+        unlocked = client.get("/genmed/content/content-questions-c7.json", headers=pro_hdr)
+        assert unlocked.status_code == 200
+        assert "private" in unlocked.headers.get("cache-control", "")
+    finally:
+        settings.enforce_content_paywall = prev
+
+
+def test_llm_dual_upstream_automatic_failover(monkeypatch):
+    import httpx
+    from app.config import settings
+    from app.rag import rag_engine
+
+    prev_vals = (
+        settings.llm_url, settings.llm_model,
+        settings.llm_fallback_url, settings.llm_fallback_api_key, settings.llm_fallback_model,
+    )
+    settings.llm_url = "http://primary.local/v1"
+    settings.llm_model = "primary-vllm"
+    settings.llm_fallback_url = "https://fallback.example/v1"
+    settings.llm_fallback_api_key = "fb-key"
+    settings.llm_fallback_model = "cloud-qwen"
+
+    calls = []
+
+    class FakeResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __init__(self, timeout=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            calls.append((url, headers, json["model"]))
+            if url.startswith("http://primary.local"):
+                raise httpx.ConnectError("primary down")
+            return FakeResp(200, {
+                "choices": [{"message": {"content": "<think>internal</think>Răspuns clinic verificat [1]."}}],
+            })
+
+    monkeypatch.setattr(httpx, "Client", FakeClient)
+    try:
+        out = rag_engine.chat("Care este tratamentul insuficientei cardiace unice?", mode="simplified", use_llm=True)
+        assert out["generator"] == "fallback:cloud-qwen"
+        assert out["answer"] == "Răspuns clinic verificat [1]."
+        assert "<think>" not in out["answer"]
+        assert len(calls) == 2
+        assert calls[0][0].startswith("http://primary.local")
+        assert calls[1][0].startswith("https://fallback.example")
+        assert calls[1][1]["Authorization"] == "Bearer fb-key"
+    finally:
+        (
+            settings.llm_url, settings.llm_model,
+            settings.llm_fallback_url, settings.llm_fallback_api_key, settings.llm_fallback_model,
+        ) = prev_vals

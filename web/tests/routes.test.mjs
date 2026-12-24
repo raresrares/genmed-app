@@ -37,6 +37,10 @@ test("matchRoute resolves root, parameterized, encoded, and query-string URLs", 
   const testRun = matchRoute("/test/ABC-123");
   assert.equal(testRun.route.tab, "grile");
   assert.deepEqual(testRun.params, ["ABC-123"]);
+
+  const upg = matchRoute("/abonament?checkout=success");
+  assert.equal(upg.route.tab, "setari");
+  assert.equal(upg.query.get("checkout"), "success");
 });
 
 test("removed copyright-infringing /reader route does NOT exist", () => {

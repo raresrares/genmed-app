@@ -45,7 +45,15 @@ const PRIVACY = [
 
 export const privacyView = () => ({
   title: "Confidențialitate", tab: "setari", reading: true,
-  el: h("div", { class: "stack", style: { paddingTop: "8px" } }, PRIVACY.map(([title, text]) => surface({}, h("h2", { class: "headline", style: { margin: "0 0 6px" }, text: title }), h("div", { class: "secondary", text })))),
+  el: h("div", { class: "stack", style: { paddingTop: "8px" } },
+    ...PRIVACY.map(([title, text]) => surface({}, h("h2", { class: "headline", style: { margin: "0 0 6px" }, text: title }), h("div", { class: "secondary", text }))),
+    surface({ class: "stack", style: { gap: "6px" } },
+      h("h2", { class: "headline", style: { margin: 0 }, text: "Documente legale & Protecția consumatorilor (ANPC)" }),
+      h("div", { class: "row", style: { gap: "12px", flexWrap: "wrap" } },
+        h("a", { href: "/termeni", target: "_blank", rel: "noopener", text: "Termeni și condiții (OUG 34/2014)" }),
+        h("a", { href: "/confidentialitate", target: "_blank", rel: "noopener", text: "Politica GDPR completă" }),
+        h("a", { href: "https://anpc.ro/ce-este-sal/", target: "_blank", rel: "noopener", text: "ANPC — SAL" }),
+        h("a", { href: "https://ec.europa.eu/consumers/odr", target: "_blank", rel: "noopener", text: "Soluționarea Online a Litigiilor (SOL)" })))),
 });
 
 /** "Referințe și surse": the bibliography every learning item cites, and how the content was produced. */

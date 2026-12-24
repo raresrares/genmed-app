@@ -1,7 +1,7 @@
 // Settings, community account, backup and diagnostics. Mirrors Features/Settings/SettingsView.swift.
-import { h, redraw, group, cell, button, segmented, dialog, download, logo, toast } from "../ui.js";
+import { h, redraw, group, cell, stepperCell, button, segmented, dialog, download, logo, toast } from "../ui.js";
 import { icon } from "../icons.js";
-import { count, dayKey, shortDate, exportAnkiTSV } from "../domain.js";
+import { count, dayKey, shortDate, exportAnkiTSV, DEFAULT_DAILY_GOAL } from "../domain.js";
 import { exportBackup, parseBackup, backupToRecords } from "../backup.js";
 import { api } from "../community.js";
 import { log, logLines, errorLines, clearLog } from "../diagnostics.js";
@@ -14,14 +14,23 @@ export function settingsView(ctx) {
 
   function draw() {
     const ai = community.serverAI;
+    const goal = ctx.data.kv("study.dailyGoal", DEFAULT_DAILY_GOAL);
+    const tierLabel = community.entitlement?.tier && community.entitlement.tier !== "free" ? `Pro (${community.entitlement.tier})` : "Free";
     redraw(body,
+      group("Cont, Sync & Abonament", [
+        cell({ href: "#/cont", iconName: "people", title: "Cont & Cloud Sync", detail: community.user ? `${community.user.name} · ${tierLabel}` : "neconectat" }),
+        cell({ href: "#/abonament", iconName: "sparkles", title: "Abonament genMed Pro", detail: tierLabel === "Free" ? "Season Pass" : "Activ", role: tierLabel === "Free" ? "accent" : null }),
+      ]),
+      group("Obiectiv de studiu", [
+        stepperCell(`Țintă zilnică: ${goal} grile / zi`, goal, 10, 300, 10, async (v) => {
+          await ctx.data.setKV("study.dailyGoal", v);
+          draw();
+        }),
+      ], "Progresul zilnic apare pe pagina Acasă împreună cu numărătoarea inversă până la examen."),
       group("Avertisment și surse", [
         cell({ href: "#/avertisment", iconName: "crossCase", title: "Avertisment medical" }),
         cell({ href: "#/surse", iconName: "books", title: "Referințe și surse" }),
         cell({ href: "#/confidentialitate", iconName: "hand", title: "Confidențialitate" }),
-      ]),
-      group("Cont & Cloud Sync", [
-        cell({ href: "#/cont", iconName: "people", title: "Cont, Sync & Abonament", detail: community.user ? `${community.user.name} · ${community.entitlement?.tier === "free" ? "Free" : "Pro"}` : "neconectat" }),
       ]),
       group("Evaluare la active recall", [
         line("checkCircle", "Verificarea offline pe termeni cheie rulează mereu în browser.", false),
@@ -68,7 +77,9 @@ export function accountView(ctx) {
   }
 
   // The form is built once, so typing is never interrupted by a redraw.
-  const name = h("input", { type: "text", placeholder: "Nume de utilizator", "aria-label": "Nume de utilizator", autocomplete: "username", autocapitalize: "none", spellcheck: "false", maxlength: "40", on: { input: () => update() } });
+  const name = h("input", { type: "text", placeholder: "Nume de utilizator (sau email la autentificare)", "aria-label": "Nume de utilizator", autocomplete: "username", autocapitalize: "none", spellcheck: "false", maxlength: "120", on: { input: () => update() } });
+  const email = h("input", { type: "email", placeholder: "Email (recomandat pentru recuperare parolă)", "aria-label": "Email", autocomplete: "email", autocapitalize: "none", spellcheck: "false", maxlength: "160", on: { input: () => update() } });
+  const emailCell = h("div", { class: "cell" }, email);
   const password = h("input", { type: "password", placeholder: "Parolă", "aria-label": "Parolă", on: { input: () => update() } });
   const submit = h("button", { type: "submit", class: "btn primary" });
   const error = h("p", { class: "err", role: "alert", style: { margin: "8px 16px 0" } });
@@ -76,13 +87,71 @@ export function accountView(ctx) {
   const minLength = () => (registering ? 8 : 1);
   const ready = () => !busy && !!name.value.trim() && password.value.length >= minLength();
 
+  // Password reset inline panel
+  let showForgot = false, resetStep = "request", resetStatus = null, resetBusy = false;
+  const resetEmail = h("input", { type: "email", placeholder: "Adresa de email a contului", "aria-label": "Email pentru resetare" });
+  const resetToken = h("input", { type: "text", placeholder: "Codul de resetare primit", "aria-label": "Cod de resetare" });
+  const resetPass = h("input", { type: "password", placeholder: "Parola nouă (min. 8 caractere)", "aria-label": "Parola nouă" });
+  const forgotWrap = h("div");
+
+  function drawForgot() {
+    if (!showForgot || registering) { redraw(forgotWrap); return; }
+    const sendCode = async () => {
+      if (!resetEmail.value.trim() || resetBusy) return;
+      resetBusy = true; resetStatus = null; drawForgot();
+      try {
+        const r = await community.forgotPassword(resetEmail.value.trim());
+        resetStep = "confirm";
+        if (r.dev_reset_token) resetToken.value = r.dev_reset_token;
+        resetStatus = "Dacă există un cont cu acest email, am generat codul de resetare. Introdu-l mai jos alături de parola nouă.";
+      } catch (e) {
+        resetStatus = e.message;
+      } finally {
+        resetBusy = false; drawForgot();
+      }
+    };
+    const confirmReset = async () => {
+      if (!resetToken.value.trim() || resetPass.value.length < 8 || resetBusy) return;
+      resetBusy = true; resetStatus = null; drawForgot();
+      try {
+        await community.resetPassword(resetToken.value.trim(), resetPass.value);
+        resetStatus = "Parola a fost schimbată! Te poți autentifica acum cu parola nouă.";
+        resetToken.value = ""; resetPass.value = ""; resetStep = "request";
+      } catch (e) {
+        resetStatus = e.message;
+      } finally {
+        resetBusy = false; drawForgot();
+      }
+    };
+    redraw(forgotWrap, group("Resetare parolă", [
+      h("div", { class: "cell" }, resetEmail),
+      cell({ onClick: sendCode, title: resetBusy ? "Se trimite…" : "Trimite cod de resetare", role: "accent" }),
+      resetStep === "confirm" ? h("div", { class: "cell" }, resetToken) : null,
+      resetStep === "confirm" ? h("div", { class: "cell" }, resetPass) : null,
+      resetStep === "confirm" ? cell({ onClick: confirmReset, title: resetBusy ? "Se salvează…" : "Setează parola nouă", role: "accent" }) : null,
+      resetStatus ? h("div", { class: "cell footnote", role: "status", text: resetStatus }) : null,
+    ]));
+  }
+
+  const forgotBtn = h("button", {
+    type: "button",
+    class: "linkbtn",
+    style: { margin: "10px 16px 0", fontSize: "14px" },
+    text: "Ai uitat parola?",
+    on: { click: () => { showForgot = !showForgot; resetStatus = null; drawForgot(); } },
+  });
+
   function update() {
-    redraw(mode, h("div", { class: "grow" }, segmented([{ value: false, label: "Am cont" }, { value: true, label: "Cont nou" }], registering, (v) => { registering = v; message = null; update(); }, "Tip de cont")));
+    redraw(mode, h("div", { class: "grow" }, segmented([{ value: false, label: "Am cont" }, { value: true, label: "Cont nou" }], registering, (v) => { registering = v; message = null; if (v) showForgot = false; update(); drawForgot(); }, "Tip de cont")));
+    emailCell.hidden = !registering;
+    forgotBtn.hidden = registering;
     password.setAttribute("autocomplete", registering ? "new-password" : "current-password");
     submit.textContent = busy ? "Se conectează…" : registering ? "Creează contul" : "Conectează-te";
     submit.disabled = !ready();
     error.textContent = message ?? "";
-    hint.textContent = registering ? "Parola trebuie să aibă cel puțin 8 caractere. Numele tău apare lângă grilele pe care le partajezi." : "Ai nevoie de cont doar ca să partajezi grile și să le vezi pe ale altora.";
+    hint.textContent = registering
+      ? "Parola trebuie să aibă cel puțin 8 caractere. Adresa de email îți permite recuperarea parolei și sincronizarea Web ↔ iOS."
+      : "Autentifică-te pentru Cloud Sync Web ↔ iOS, UAsk AI și abonamentul genMed Pro.";
   }
 
   const form = h("form", { on: { submit: async (e) => {
@@ -91,7 +160,7 @@ export function accountView(ctx) {
     busy = true; message = null;
     update();
     try {
-      await community.signIn(name.value.trim(), password.value, registering);
+      await community.signIn(name.value.trim(), password.value, registering, registering ? email.value.trim() : null);
       password.value = "";
     } catch (err) {
       message = err.message;
@@ -99,7 +168,7 @@ export function accountView(ctx) {
     busy = false;
     update();
     drawAccount();
-  } } }, group("Cont", [mode, h("div", { class: "cell" }, name), h("div", { class: "cell" }, password)], hint), error, h("div", { style: { marginTop: "14px" } }, submit));
+  } } }, group("Cont", [mode, h("div", { class: "cell" }, name), emailCell, h("div", { class: "cell" }, password)], hint), error, h("div", { style: { marginTop: "14px" } }, submit), forgotBtn, forgotWrap);
 
   let shown = null;
   function drawAccount() {
@@ -110,13 +179,14 @@ export function accountView(ctx) {
     shown = null;
     redraw(accountBox, group("Cont", [
       cell({ title: "Utilizator", detail: community.user.name }),
+      community.user.email ? cell({ title: "Email", detail: community.user.email }) : null,
       community.lastSync ? cell({ title: "Ultima sincronizare", detail: shortDate(community.lastSync) }) : null,
       community.lastError ? h("div", { class: "cell warnline", text: community.lastError }) : null,
       cell({ onClick: async () => {
         try { await community.syncCloudProgress(); toast("Progres sincronizat în cloud ✓"); drawAccount(); }
         catch (e) { toast(e.message); }
       }, title: "Sincronizează progresul în cloud (Web ↔ iOS)", role: "accent" }),
-      cell({ title: "Plan activ", detail: community.entitlement?.tier === "free" ? "Free (60 grile/zi · 5 AI/zi)" : `genMed Pro (${community.entitlement?.tier})` }),
+      cell({ href: "#/abonament", title: "Plan activ", detail: community.entitlement?.tier === "free" ? "Free → Upgrade Pro" : `genMed Pro (${community.entitlement?.tier})` }),
       cell({ onClick: () => community.signOut(), title: "Deconectează-te", role: "destructive" }),
       cell({ onClick: () => dialog({
         title: "Ștergi definitiv contul?",
@@ -131,8 +201,9 @@ export function accountView(ctx) {
 
   drawServer();
   update();
+  drawForgot();
   drawAccount();
-  return { title: "Comunitate", tab: "setari", el: h("div", {}, serverBox, accountBox), onLeave: community.onChange(drawAccount) };
+  return { title: "Cont & Cloud Sync", tab: "setari", el: h("div", {}, serverBox, accountBox), onLeave: community.onChange(drawAccount) };
 }
 
 // ---------------------------------------------------------------- backup, restore, reset

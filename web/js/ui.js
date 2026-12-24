@@ -150,8 +150,8 @@ export function logo(size = 64) {
     h("span", {}, h("b", { text: "GM" }), h("i")));
 }
 
-export function button(label, onClick, { kind = "primary", disabled = false, iconName = null, small = false } = {}) {
-  return h("button", { type: "button", class: `btn ${kind}${small ? " small" : ""}`, disabled, on: { click: onClick } }, iconName ? icon(iconName, 18) : null, label);
+export function button(label, onClick, { kind = "primary", disabled = false, iconName = null, small = false, testid = null } = {}) {
+  return h("button", { type: "button", class: `btn ${kind}${small ? " small" : ""}`, disabled, "data-testid": testid, on: { click: onClick } }, iconName ? icon(iconName, 18) : null, label);
 }
 
 // ---------------------------------------------------------------- overlays

@@ -41,10 +41,48 @@ enum API {
         let updated_at: Double
     }
 
+    struct SyncRemoteChangeDTO: Decodable, Sendable {
+        let seq: Int
+        let store: String
+        let record_id: String
+        let payload: [String: String]?
+        let deleted: Bool
+        let updated_at: Double
+
+        private enum CodingKeys: String, CodingKey {
+            case seq, store, record_id, payload, deleted, updated_at
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            seq = try c.decode(Int.self, forKey: .seq)
+            store = try c.decode(String.self, forKey: .store)
+            record_id = try c.decode(String.self, forKey: .record_id)
+            deleted = (try? c.decode(Bool.self, forKey: .deleted)) ?? false
+            updated_at = (try? c.decode(Double.self, forKey: .updated_at)) ?? 0
+            // Server payloads from Web may include nested numbers/arrays; decode string fields safely without failing the batch.
+            payload = try? c.decode([String: String].self, forKey: .payload)
+        }
+    }
+
     struct SyncResponseDTO: Decodable, Sendable {
         let cursor: Int
         let applied: Int
         let skipped: Int
+        let changes: [SyncRemoteChangeDTO]?
+    }
+
+    struct ForgotResponse: Decodable, Sendable {
+        let ok: Bool?
+        let dev_reset_token: String?
+    }
+
+    struct PricingInfo: Decodable, Sendable {
+        let exam_date: String
+        let days_left: Int
+        let monthly_ron: Int
+        let season_ron: Int
+        let currency: String
     }
 
     struct Me: Decodable, Sendable {
@@ -133,8 +171,24 @@ struct CommunityAPI: Sendable {
         try await send("POST", "/api/login", body: ["name": name, "password": password, "client": "native"], auth: false)
     }
 
-    func register(name: String, password: String) async throws -> API.Session {
-        try await send("POST", "/api/register", body: ["name": name, "password": password, "client": "native"], auth: false)
+    func register(name: String, password: String, email: String? = nil) async throws -> API.Session {
+        var body: [String: String] = ["name": name, "password": password, "client": "native"]
+        if let email = email?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty {
+            body["email"] = email
+        }
+        return try await send("POST", "/api/register", body: body, auth: false)
+    }
+
+    func forgotPassword(email: String) async throws -> API.ForgotResponse {
+        try await send("POST", "/api/v1/auth/forgot-password", body: ["email": email], auth: false)
+    }
+
+    func resetPassword(token: String, newPassword: String) async throws {
+        let _: API.OK = try await send("POST", "/api/v1/auth/reset-password", body: ["token": token, "new_password": newPassword], auth: false)
+    }
+
+    func pricing() async throws -> API.PricingInfo {
+        try await send("GET", "/api/v1/billing/pricing", auth: false)
     }
 
     func logout() async throws { let _: API.OK = try await send("POST", "/api/logout", body: [String: String]()) }

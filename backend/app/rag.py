@@ -123,7 +123,7 @@ class RAGEngine:
         self.q_index: BM25Index = BM25Index([])
         self.chapters: dict[str, dict] = {}
         self.recall_map: dict[str, dict] = {}
-        self._resolved_model: str = settings.llm_model
+        self._resolved_models: dict[str, str] = {}
 
     def load(self) -> None:
         if self._loaded:
@@ -212,41 +212,103 @@ class RAGEngine:
             out.append({k: v for k, v in q.items() if k != "options"} | {"score": sc})
         return out
 
-    def _headers(self) -> dict[str, str]:
+    def _endpoints(self) -> list[dict[str, str]]:
+        eps: list[dict[str, str]] = []
+        if settings.llm_url:
+            eps.append({
+                "name": "primary",
+                "url": settings.llm_url.rstrip("/"),
+                "api_key": settings.llm_api_key,
+                "model": settings.llm_model,
+            })
+        if settings.llm_fallback_url:
+            eps.append({
+                "name": "fallback",
+                "url": settings.llm_fallback_url.rstrip("/"),
+                "api_key": settings.llm_fallback_api_key,
+                "model": settings.llm_fallback_model,
+            })
+        return eps
+
+    def _headers_for(self, api_key: str) -> dict[str, str]:
         h = {"Content-Type": "application/json"}
-        if settings.llm_api_key:
-            h["Authorization"] = f"Bearer {settings.llm_api_key}"
+        if api_key:
+            h["Authorization"] = f"Bearer {api_key}"
         return h
 
-    def resolve_model(self) -> str:
-        if self._resolved_model:
-            return self._resolved_model
-        url = settings.llm_url.rstrip("/")
+    def _resolve_model_for(self, ep: dict[str, str]) -> str:
+        if ep["model"]:
+            return ep["model"]
+        cached = self._resolved_models.get(ep["url"])
+        if cached:
+            return cached
         with httpx.Client(timeout=5.0) as cli:
-            r = cli.get(f"{url}/models", headers=self._headers())
+            r = cli.get(f"{ep['url']}/models", headers=self._headers_for(ep["api_key"]))
             r.raise_for_status()
-            self._resolved_model = r.json()["data"][0]["id"]
-            return self._resolved_model
+            model_id = r.json()["data"][0]["id"]
+            self._resolved_models[ep["url"]] = model_id
+            return model_id
+
+    def resolve_model(self) -> str:
+        eps = self._endpoints()
+        if not eps:
+            return ""
+        return self._resolve_model_for(eps[0])
 
     def llm_status(self) -> dict:
-        if not settings.llm_url:
-            return {"available": False, "reason": "LLM_URL nu este setat"}
-        try:
-            return {"available": True, "model": self.resolve_model(), "url": settings.llm_url}
-        except Exception as e:
-            return {"available": False, "reason": f"vLLM indisponibil ({type(e).__name__})"}
+        eps = self._endpoints()
+        if not eps:
+            return {"available": False, "reason": "LLM_URL nu este setat", "fallback_configured": False}
+        errors: list[str] = []
+        for ep in eps:
+            try:
+                model = self._resolve_model_for(ep)
+                return {
+                    "available": True,
+                    "model": model,
+                    "provider": ep["name"],
+                    "url": ep["url"],
+                    "fallback_configured": len(eps) > 1,
+                    **({"primary_error": errors[0]} if errors else {}),
+                }
+            except Exception as e:
+                errors.append(f"{ep['name']}: {type(e).__name__}")
+        return {
+            "available": False,
+            "reason": f"LLM indisponibil ({'; '.join(errors)})",
+            "fallback_configured": len(eps) > 1,
+        }
 
-    def _complete(self, payload: dict) -> str:
-        body = {**payload, "chat_template_kwargs": {"enable_thinking": False}}
-        url = f"{settings.llm_url.rstrip('/')}/chat/completions"
+    def _complete_endpoint(self, ep: dict[str, str], payload: dict) -> tuple[str, str]:
+        model = self._resolve_model_for(ep)
+        body = {**payload, "model": model, "chat_template_kwargs": {"enable_thinking": False}}
+        url = f"{ep['url']}/chat/completions"
+        headers = self._headers_for(ep["api_key"])
         with httpx.Client(timeout=settings.llm_timeout_seconds) as cli:
-            r = cli.post(url, headers=self._headers(), json=body)
+            r = cli.post(url, headers=headers, json=body)
             if r.status_code == 400:
                 body.pop("chat_template_kwargs", None)
-                r = cli.post(url, headers=self._headers(), json=body)
+                r = cli.post(url, headers=headers, json=body)
             r.raise_for_status()
             raw = r.json()["choices"][0]["message"]["content"] or ""
-        return re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
+        cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
+        label = f"vllm:{model}" if ep["name"] == "primary" else f"fallback:{model}"
+        return cleaned, label
+
+    def _complete(self, payload: dict) -> tuple[str, str]:
+        eps = self._endpoints()
+        if not eps:
+            raise RuntimeError("Niciun endpoint LLM configurat")
+        last_err: Exception | None = None
+        for ep in eps:
+            try:
+                return self._complete_endpoint(ep, payload)
+            except Exception as e:
+                last_err = e
+                # Drop cached model id for failing endpoint so recovery refreshes it
+                self._resolved_models.pop(ep["url"], None)
+        assert last_err is not None
+        raise last_err
 
     def chat(self, question: str, mode: str = "simplified", cid: str | None = None, k: int = 5, use_llm: bool = True) -> dict:
         self.load()
@@ -272,13 +334,12 @@ class RAGEngine:
             data["cached"] = True
             return data
 
-        if settings.llm_url and use_llm:
+        if self._endpoints() and use_llm:
             ctx_parts = []
             for i, d in enumerate(hits, 1):
                 src = f"{d['book']}, {d['chapter']}, p. {d['page']}" + (f" — {d['heading']}" if d["heading"] else "")
                 ctx_parts.append(f"[{i}] ({src})\n{d['text'][:2200]}")
             payload = {
-                "model": self.resolve_model(),
                 "temperature": 0,
                 "max_tokens": 1100,
                 "messages": [{
@@ -291,15 +352,15 @@ class RAGEngine:
                 }],
             }
             try:
-                ans = self._complete(payload)
+                ans, gen_label = self._complete(payload)
                 out = {
                     "answer": ans, "citations": citations, "mode": mode,
-                    "generator": f"vllm:{self.resolve_model()}", "warning": None, "cached": False,
+                    "generator": gen_label, "warning": None, "cached": False,
                 }
                 store.cache_set(cache_key, json.dumps(out, ensure_ascii=False), ttl_sec=86400 * 7)
                 return out
             except Exception as e:
-                warn = f"Serverul vLLM nu a răspuns ({type(e).__name__}); am indicat referințele din manual."
+                warn = f"Serverul AI nu a răspuns ({type(e).__name__}); am indicat referințele din manual."
         else:
             warn = "LLM_URL nu este activ; am indicat secțiunile și paginile relevante din bibliografia oficială."
 
@@ -328,15 +389,14 @@ class RAGEngine:
         score = round(100 * sum({"covered": 1.0, "partial": 0.5}.get(v["status"], 0.0) for v in verdicts) / max(len(verdicts), 1))
         builtin = {
             "score": score, "ideas": verdicts, "errors": [], "missing_terms": [], "found_terms": [],
-            "feedback": "Verificare offline pe termeni cheie. Conectează vLLM pentru evaluare semantică și detecție de contradicții.",
+            "feedback": "Verificare offline pe termeni cheie. Conectează AI pe server pentru evaluare semantică și detecție de contradicții.",
             "grader": "builtin", "warning": None,
             "heading": item["heading"], "book": item["book"], "chapter": item["chapter"], "page": item["page"],
         }
-        if not (settings.llm_url and use_llm):
+        if not (self._endpoints() and use_llm):
             return builtin
         try:
             payload = {
-                "model": self.resolve_model(),
                 "temperature": 0,
                 "max_tokens": 1200,
                 "messages": [{
@@ -348,7 +408,7 @@ class RAGEngine:
                     ),
                 }],
             }
-            txt = self._complete(payload)
+            txt, gen_label = self._complete(payload)
             m = re.search(r"\{.*\}", txt, re.S)
             parsed = json.loads(m.group(0))
             return {
@@ -357,10 +417,10 @@ class RAGEngine:
                 "ideas": parsed.get("ideas") or verdicts,
                 "errors": parsed.get("errors") or [],
                 "feedback": parsed.get("feedback") or "",
-                "grader": f"vllm:{self.resolve_model()}",
+                "grader": gen_label,
             }
         except Exception as e:
-            builtin["warning"] = f"vLLM nu a răspuns ({type(e).__name__}); am folosit verificarea offline."
+            builtin["warning"] = f"Serverul AI nu a răspuns ({type(e).__name__}); am folosit verificarea offline."
             return builtin
 
 

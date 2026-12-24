@@ -217,4 +217,59 @@ struct CommunityServiceTests {
         let r = try await svc.gradeOnServer(sectionKey: "c7|IC", answer: "FEVS scăzută")
         #expect(r.score == 100 && r.grader == "server:vllm" && r.foundTerms == ["t1"])
     }
+
+    @Test func cloudSyncAndPasswordResetWorkEvenWhenCommunityUGCIsDisabled() async throws {
+        let (svc, _, suite) = makeService(communityEnabled: false)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let container = try Store.makeContainer(inMemory: true)
+        let ctx = container.mainContext
+
+        let localNote = Note(title: "Notiță locală", body: "Sepsis qSOFA", chapterID: "c13", page: 199)
+        ctx.insert(localNote)
+        try ctx.save()
+
+        let remoteID = UUID().uuidString
+        var sawSyncPost = false
+        var sawForgot = false
+        var sawReset = false
+
+        ServiceStubProtocol.respond = { req in
+            switch (req.httpMethod, req.url?.path) {
+            case ("POST", "/api/register"):
+                return (200, [:], Data(#"{"id":9,"name":"rares","token":"tok_pro"}"#.utf8))
+            case ("GET", "/api/me"):
+                return (200, [:], Data(#"{"user":{"id":9,"name":"rares"},"llm":null,"entitlement":{"tier":"pro_season","expires_at":1999999999}}"#.utf8))
+            case ("POST", "/api/v1/sync"):
+                sawSyncPost = true
+                let body = """
+                {"cursor":42,"applied":1,"skipped":0,"changes":[
+                  {"seq":42,"store":"notes","record_id":"\(remoteID)","payload":{"id":"\(remoteID)","title":"Din Web","body":"Sync OK","chapterID":"c7","page":"1082"},"deleted":false,"updated_at":1700000000}
+                ]}
+                """
+                return (200, [:], Data(body.utf8))
+            case ("POST", "/api/v1/auth/forgot-password"):
+                sawForgot = true
+                return (200, [:], Data(#"{"ok":true,"dev_reset_token":"tok_reset_123456"}"#.utf8))
+            case ("POST", "/api/v1/auth/reset-password"):
+                sawReset = true
+                return (200, [:], Data(#"{"ok":true}"#.utf8))
+            default:
+                return (404, [:], Data())
+            }
+        }
+
+        try await svc.signIn(name: "rares", password: "password123", register: true, email: "rares@umf.ro")
+        #expect(svc.isProOnServer)
+
+        try await svc.syncCloudProgress(context: ctx)
+        #expect(sawSyncPost && svc.lastCloudSync != nil)
+        let notes = try ctx.fetch(FetchDescriptor<Note>())
+        #expect(notes.count == 2)
+        #expect(notes.contains { $0.title == "Din Web" && $0.page == 1082 })
+
+        let forgot = try await svc.forgotPassword(email: "rares@umf.ro")
+        #expect(sawForgot && forgot.dev_reset_token == "tok_reset_123456")
+        try await svc.resetPassword(token: "tok_reset_123456", newPassword: "newpassword99")
+        #expect(sawReset)
+    }
 }

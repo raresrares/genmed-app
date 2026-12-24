@@ -4,10 +4,14 @@ import SwiftUI
 /// Dashboard: streak, quick resume, quick starts and the three manuals as specialties.
 struct HomeView: View {
     @Environment(ContentStore.self) private var content
+    @Environment(CommunityService.self) private var community
+    @Environment(StoreKitManager.self) private var storeKit
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<TestSession> { $0.finishedAt == nil }, sort: \TestSession.createdAt, order: .reverse)
     private var unfinished: [TestSession]
+    @AppStorage(DailyGoal.storageKey) private var dailyGoalTarget = DailyGoal.defaultTarget
     @State private var stats = ProgressStats()
+    @State private var dna = MistakeDNA.Summary(totalWrong: 0, cmOverSelect: 0, cmUnderSelect: 0, negationTraps: 0, numericTraps: 0, topWeakChapters: [])
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var quickColumns: [GridItem] {
@@ -23,8 +27,10 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
+                examCountdownCard
                 if let test = unfinished.first { resumeCard(test) }
                 quickStart
+                if dna.totalWrong >= 3 { mistakeDNACard }
                 specialties
                 overview
             }
@@ -40,6 +46,60 @@ struct HomeView: View {
 
     private func refresh() {
         stats = ProgressStats.compute(context: context, content: content)
+        let allAnswers = (try? context.fetch(FetchDescriptor<Answer>())) ?? []
+        let samples = allAnswers.map { MistakeDNA.AnswerSample(qid: $0.qid, selected: $0.selected, exact: $0.exact) }
+        let recs = QuestionResolver(content: content, context: context).records(Array(Set(allAnswers.map(\.qid))))
+        dna = MistakeDNA.analyze(answers: samples, records: recs, topLimit: 3)
+    }
+
+    private var examCountdownCard: some View {
+        let days = ExamCountdown.daysLeft()
+        let goal = DailyGoal.progress(answeredToday: stats.answeredToday, target: dailyGoalTarget)
+        let isPro = storeKit.isPro || community.isProOnServer
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Pill(text: "\(days) zile până la Rezidențiat", tint: Theme.terracotta)
+                Spacer()
+                if isPro {
+                    Pill(text: "genMed Pro ✓", tint: Theme.success)
+                } else {
+                    NavigationLink { UpgradeView() } label: {
+                        Pill(text: "genMed Pro →", tint: Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text(goal.reached
+                 ? "Obiectiv zilnic atins (\(goal.answered)/\(goal.target) grile) ✓"
+                 : "Obiectiv azi: \(goal.answered) / \(goal.target) grile")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+            MeterBar(fraction: goal.fraction)
+        }
+        .surface()
+        .accessibilityIdentifier("home.countdownCard")
+    }
+
+    private var mistakeDNACard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("ADN-ul greșelilor tale").font(.rounded(.headline))
+            FlowLayout(spacing: 6, lineSpacing: 6) {
+                if dna.cmOverSelect > 0 { Pill(text: "Over-selection CM: \(dna.cmOverSelect)", tint: Theme.terracotta) }
+                if dna.cmUnderSelect > 0 { Pill(text: "Under-selection CM: \(dna.cmUnderSelect)", tint: Theme.terracotta) }
+                if dna.negationTraps > 0 { Pill(text: "Capcane negație: \(dna.negationTraps)", tint: Theme.danger) }
+                if dna.numericTraps > 0 { Pill(text: "Praguri/cifre: \(dna.numericTraps)", tint: Theme.accent) }
+            }
+            if !dna.topWeakChapters.isEmpty {
+                let topText = dna.topWeakChapters
+                    .map { "\(content.chapterInfo($0.chapterID)?.title ?? $0.chapterID) (\($0.misses) greșite)" }
+                    .joined(separator: " · ")
+                Text("Top ROI de recapitulat: \(topText)")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .surface()
+        .accessibilityIdentifier("home.mistakeDNA")
     }
 
     private var header: some View {
