@@ -164,16 +164,116 @@ export const STUDY_TIPS = [
 
 let lastTipIdx = -1;
 
-/** Picks a tip (optionally filtered by category), avoiding immediate repeats. */
-export function pickTip(category = null, random = Math.random) {
-  const pool = category ? STUDY_TIPS.filter((t) => t.category === category) : STUDY_TIPS;
-  if (!pool.length) return STUDY_TIPS[0];
-  let idx = Math.floor(random() * pool.length);
-  if (!category && pool.length > 1 && idx === lastTipIdx) idx = (idx + 1) % pool.length;
-  if (!category) lastTipIdx = idx;
-  return pool[idx];
+/** Picks a random tip from the full pool (medicină, învățare, strategie), avoiding immediate repeats. */
+export function pickTip(random = Math.random) {
+  let idx = Math.floor(random() * STUDY_TIPS.length);
+  if (STUDY_TIPS.length > 1 && idx === lastTipIdx) idx = (idx + 1) % STUDY_TIPS.length;
+  lastTipIdx = idx;
+  return STUDY_TIPS[idx];
 }
 
-export function categoryMeta(id) {
-  return TIP_CATEGORIES[id] ?? TIP_CATEGORIES.medicina;
+// ---------------------------------------------------------------- Claude-style dynamic Romanian greetings
+
+const GREETINGS_BY_SLOT = {
+  earlyMorning: [
+    ["Bună dimineața{n}.", "Liniștea de la ora asta e aur curat pentru memorie."],
+    ["Start matinal{n}.", "20 de minute acum valorează cât o oră seara."],
+    ["Cafeaua e gata{n}?", "Hai să încălzim neuronii cu un set scurt."],
+    ["Dimineață limpede{n}.", "Cu ce capitol deschidem ziua?"],
+    ["Bună dimineața{n}.", "Înainte să înceapă agitația — un pas mic și sigur."],
+    ["Ești matinal azi{n}.", "Ce vrei să fixezi cât mintea e proaspătă?"],
+  ],
+  morning: [
+    ["Bună dimineața{n}.", "Ești exact în fereastra oficială de examen — ritm perfect."],
+    ["Bine ai revenit{n}.", "Care e primul capitol de pe listă azi?"],
+    ["Bună dimineața{n}.", "Hai să transformăm dimineața asta în puncte sigure."],
+    ["Spor la treabă{n}.", "Nu trebuie să faci totul azi — doar blocul de acum."],
+    ["Dimineață bună{n}.", "Fereastra de maximă concentrare e deschisă. De unde reluăm?"],
+    ["Salut{n}.", "Pas cu pas spre specialitatea dorită. Începem?"],
+    ["Bună dimineața{n}.", "Un capitol clar, câteva grile atente — atât trebuie acum."],
+  ],
+  afternoon: [
+    ["Bună ziua{n}.", "O sesiune scurtă rupe perfect oboseala de prânz."],
+    ["Salut{n}.", "Fără presiune. Doar următorul capitol, curat și atent."],
+    ["Bine ai revenit{n}.", "Ce recapitulăm în după-amiaza asta?"],
+    ["Bună ziua{n}.", "Hai să prindem încă un bloc bun de concentrare."],
+    ["Jumătatea zilei{n}.", "Câteva grile acum țin ritmul viu până seara."],
+    ["Salut{n}.", "Un pic de progres azi bate orice plan perfect amânat."],
+    ["Bună ziua{n}.", "Gata pentru 15–20 de minute de concentrare reală?"],
+    ["Hai că merge{n}.", "Alege un capitol și vedem imediat unde mai sunt goluri."],
+  ],
+  evening: [
+    ["Bună seara{n}.", "Seara e ideală pentru repetat grilele greșite."],
+    ["Bună seara{n}.", "Ultimele grile ale zilei se fixează cel mai bine în somn."],
+    ["Un final liniștit de zi{n}.", "Câteva praguri sau flashcarduri înainte de pauză?"],
+    ["Salut{n}.", "Ce mai punem la punct înainte să închidem manualul?"],
+    ["Bună seara{n}.", "Chiar și 10 minute de Active Recall acum fac diferența."],
+    ["Seară liniștită{n}.", "Încă o sesiune scurtă, fără grabă?"],
+    ["Bine ai revenit{n}.", "Hai să încheiem ziua cu un set curat de grile."],
+    ["Bună seara{n}.", "Fiecare seară constantă se adună în noiembrie."],
+  ],
+  lateNight: [
+    ["Încă treaz{n}?", "Facem un set scurt, apoi odihnă — somnul fixează materia."],
+    ["Tura de noapte{n}.", "Creierul iubește sesiunile scurte și clare la ora asta."],
+    ["Liniște totală{n}.", "Câteva grile sau flashcarduri, apoi somn bun."],
+    ["Bună seara târziu{n}.", "Încă 10 minute de recapitulare ușoară?"],
+    ["Nu uita de somn{n}.", "O sesiune rapidă acum și consolidarea se face la noapte."],
+  ],
+};
+
+const GOAL_REACHED_SUBTITLES = [
+  "Ținta de azi ({a}/{t}) e bifată. Orice faci acum e bonus curat.",
+  "Ai atins obiectivul zilei ({a} grile) — poți trece lejer prin câteva flashcarduri.",
+  "Zi bifată ({a}/{t} grile). Consistența asta face toată diferența.",
+  "Obiectiv complet ({a} grile azi). Excelent ritm!",
+];
+
+const IN_PROGRESS_SUBTITLES = [
+  "Ești deja pe val — {a} rezolvate azi.",
+  "Ritmul e bun: {a} azi. Continuăm?",
+  "{a} azi. Încă un pas mic spre obiectiv?",
+  "Până acum: {a} azi. Ce reluăm acum?",
+];
+
+const STREAK_SUBTITLES = [
+  "{s} zile la rând. Disciplina bate motivația.",
+  "Ești la ziua {s} consecutivă — hai să ținem seria aprinsă.",
+  "Serie de {s} zile. Cu ce continuăm azi?",
+];
+
+let lastGreetingSig = "";
+
+/** Picks a warm, varied, Claude-style Romanian greeting adapting to time of day, name, streak & today's progress. */
+export function pickGreeting({ hour = new Date().getHours(), name = null, answeredToday = 0, dailyGoal = 50, streak = 0, random = Math.random } = {}) {
+  const slot = hour >= 5 && hour < 9 ? "earlyMorning"
+    : hour >= 9 && hour < 12 ? "morning"
+    : hour >= 12 && hour < 18 ? "afternoon"
+    : hour >= 18 && hour < 23 ? "evening"
+    : "lateNight";
+
+  const list = GREETINGS_BY_SLOT[slot];
+  let idx = Math.floor(random() * list.length);
+  if (list.length > 1 && `${slot}:${idx}` === lastGreetingSig) idx = (idx + 1) % list.length;
+  lastGreetingSig = `${slot}:${idx}`;
+
+  const firstName = name ? String(name).trim().split(/[\s._-]+/)[0] : "";
+  const cleanName = firstName && firstName.length <= 20 ? `, ${firstName}` : "";
+  // Include name roughly half the time so it feels natural, not mechanical
+  const useName = cleanName && random() < 0.65 ? cleanName : "";
+  const title = list[idx][0].replace("{n}", useName);
+  let subtitle = list[idx][1];
+
+  const ansLabel = answeredToday === 1 ? "1 grilă" : `${answeredToday} grile`;
+  if (answeredToday >= dailyGoal && dailyGoal > 0) {
+    const tpl = GOAL_REACHED_SUBTITLES[Math.floor(random() * GOAL_REACHED_SUBTITLES.length)];
+    subtitle = tpl.replace("{a}", String(answeredToday)).replace("{t}", String(dailyGoal));
+  } else if (answeredToday > 0 && random() < 0.75) {
+    const tpl = IN_PROGRESS_SUBTITLES[Math.floor(random() * IN_PROGRESS_SUBTITLES.length)];
+    subtitle = tpl.replace("{a}", ansLabel);
+  } else if (streak >= 3 && random() < 0.45) {
+    const tpl = STREAK_SUBTITLES[Math.floor(random() * STREAK_SUBTITLES.length)];
+    subtitle = tpl.replace("{s}", String(streak));
+  }
+
+  return { title, subtitle };
 }

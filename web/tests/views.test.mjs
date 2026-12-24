@@ -266,19 +266,34 @@ test("homeView displays exam countdown and daily goal progress", async () => {
   assert.ok(card.textContent.includes("0 / 40 grile"));
 });
 
-test("Rezidențiat loading tips cover 3 categories and setupView provides direct editable number input + presets", async () => {
-  const { STUDY_TIPS, TIP_CATEGORIES, pickTip } = await import("../js/tips.js");
-  const { loadingTip } = await import("../js/ui.js");
+test("Rezidențiat loading tips are pure random (no exposed category/selector), greetings vary by time/goal, and setupView has editable count", async () => {
+  const { STUDY_TIPS, TIP_CATEGORIES, pickTip, pickGreeting } = await import("../js/tips.js");
+  const { loadingTip, tipCard } = await import("../js/ui.js");
   const { setupView } = await import("../js/views/tests.js");
 
   assert.deepEqual(Object.keys(TIP_CATEGORIES).sort(), ["invatare", "medicina", "strategie"]);
   for (const cat of Object.keys(TIP_CATEGORIES)) {
     assert.ok(STUDY_TIPS.filter((t) => t.category === cat).length >= 10);
-    assert.equal(pickTip(cat).category, cat);
   }
+  assert.ok(pickTip().text.length > 20);
+
+  // Neither loadingTip nor tipCard exposes category filters or "Alt sfat" picker buttons
   const loader = loadingTip("Se încarcă grilele…");
   assert.ok(loader.textContent.includes("Se încarcă grilele…"));
-  assert.ok(loader.textContent.includes("Alt sfat"));
+  assert.ok(loader.textContent.includes("Sfat pentru Rezidențiat"));
+  assert.equal(loader.querySelectorAll("button").length, 0);
+
+  const card = tipCard();
+  assert.ok(card.textContent.includes("Sfat pentru Rezidențiat"));
+  assert.equal(card.querySelectorAll("button").length, 0);
+
+  // Claude-style greetings adapt to time of day, name, and daily goal reached
+  const early = pickGreeting({ hour: 6, name: "Rares", answeredToday: 0, random: () => 0.1 });
+  assert.ok(early.title.includes("Rares"));
+  const late = pickGreeting({ hour: 2, answeredToday: 0, random: () => 0.1 });
+  assert.ok(late.title.length > 5 && late.subtitle.length > 10);
+  const done = pickGreeting({ hour: 20, answeredToday: 50, dailyGoal: 50, random: () => 0.1 });
+  assert.ok(done.subtitle.includes("50"));
 
   const ctx = await makeTestContext();
   const setup = setupView(ctx, "practice", new URLSearchParams());

@@ -1,7 +1,7 @@
 // Small DOM toolkit for genMed web. Everything is built with createElement/textContent: no innerHTML, so text from
 // the manual, the server or the student can never inject markup.
 import { icon } from "./icons.js";
-import { pickTip, categoryMeta, TIP_CATEGORIES } from "./tips.js";
+import { pickTip } from "./tips.js";
 
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -186,57 +186,25 @@ export function emptyState(iconName, title, desc = null, action = null) {
 
 export const spinner = () => h("div", { class: "spinner", role: "progressbar", "aria-label": "Se încarcă" });
 
-/** Video-game style loading card displaying a curated Rezidențiat tip across 3 categories. */
+/** Video-game style loading screen with a pure random Rezidențiat tip (no category badges or pickers). */
 export function loadingTip(message = "Se încarcă…") {
-  let tip = pickTip();
-  const box = h("div", { class: "loading-tip", "data-testid": "loading-tip" });
-  function draw() {
-    const meta = categoryMeta(tip.category);
-    clear(box);
-    box.append(
-      spinner(),
-      h("p", { class: "footnote", style: { margin: "0 0 14px", textAlign: "center" }, text: message }),
-      surface({ class: "stack tip-card", style: { gap: "10px" } },
-        h("div", { class: "row", style: { alignItems: "center" } },
-          pill(meta.label, { tint: meta.tint }),
-          h("span", { class: "spacer" }),
-          h("button", { type: "button", class: "linkbtn", style: { fontSize: "13px", fontWeight: "600" }, text: "Alt sfat",
-            on: { click: () => { tip = pickTip(); draw(); } } })),
-        h("p", { style: { margin: 0, fontSize: "15px", lineHeight: "1.45" }, text: tip.text })),
-    );
-  }
-  draw();
-  return box;
+  const tip = pickTip();
+  return h("div", { class: "loading-tip", "data-testid": "loading-tip" },
+    spinner(),
+    h("p", { class: "footnote", style: { margin: "0 0 14px", textAlign: "center" }, text: message }),
+    surface({ class: "stack tip-card", style: { gap: "6px" } },
+      h("div", { class: "row caption", style: { gap: "6px", color: "var(--accent)", fontWeight: "600" } },
+        icon("sparkles", 14), "Sfat pentru Rezidențiat"),
+      h("p", { style: { margin: 0, fontSize: "15px", lineHeight: "1.48" }, text: tip.text })));
 }
 
-/** Interactive Rezidențiat tip card with category filters (Medicină · Învățare · Strategie examen). */
+/** Calm, pure random Rezidențiat tip card (no category visible or selectable). */
 export function tipCard() {
-  let filter = null;
-  let tip = pickTip();
-  const wrap = surface({ class: "stack tip-card", style: { gap: "10px" }, "data-testid": "study-tip-card" });
-  const cats = [null, ...Object.keys(TIP_CATEGORIES)];
-
-  function draw() {
-    const meta = categoryMeta(tip.category);
-    clear(wrap);
-    wrap.append(
-      h("div", { class: "row", style: { alignItems: "center" } },
-        pill(meta.label, { tint: meta.tint }),
-        h("span", { class: "spacer" }),
-        h("button", { type: "button", class: "linkbtn", style: { fontSize: "13px", fontWeight: "600" }, text: "Alt sfat",
-          on: { click: () => { tip = pickTip(filter); draw(); } } })),
-      h("p", { style: { margin: 0, fontSize: "15px", lineHeight: "1.45" }, text: tip.text }),
-      h("div", { class: "preset-row" }, cats.map((cid) =>
-        h("button", {
-          type: "button",
-          class: `chip-btn${filter === cid ? " active" : ""}`,
-          text: cid ? TIP_CATEGORIES[cid].label : "Toate",
-          on: { click: () => { filter = cid; tip = pickTip(filter); draw(); } },
-        }))),
-    );
-  }
-  draw();
-  return wrap;
+  const tip = pickTip();
+  return surface({ class: "stack tip-card", style: { gap: "6px" }, "data-testid": "study-tip-card" },
+    h("div", { class: "row caption", style: { gap: "6px", color: "var(--accent)", fontWeight: "600" } },
+      icon("sparkles", 14), "Sfat pentru Rezidențiat"),
+    h("p", { style: { margin: 0, fontSize: "15px", lineHeight: "1.48" }, text: tip.text }));
 }
 
 export function logo(size = 64) {

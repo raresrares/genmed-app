@@ -19,6 +19,7 @@ struct HomeView: View {
     private var unfinished: [TestSession]
     @State private var selectedTab: Tab = .azi
     @State private var stats = ProgressStats()
+    @State private var welcome = HomeGreetings.pick()
     @State private var dna = MistakeDNA.Summary(totalWrong: 0, cmOverSelect: 0, cmUnderSelect: 0, negationTraps: 0, numericTraps: 0, topWeakChapters: [])
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -66,6 +67,7 @@ struct HomeView: View {
 
     private func refresh() {
         stats = ProgressStats.compute(context: context, content: content)
+        welcome = HomeGreetings.pick(name: community.accountName, answeredToday: stats.answeredToday, dailyGoal: profile.dailyGoal, streak: stats.streak)
         let allAnswers = (try? context.fetch(FetchDescriptor<Answer>())) ?? []
         let samples = allAnswers.map { MistakeDNA.AnswerSample(qid: $0.qid, selected: $0.selected, exact: $0.exact) }
         let recs = QuestionResolver(content: content, context: context).records(Array(Set(allAnswers.map(\.qid))))
@@ -75,8 +77,8 @@ struct HomeView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(greeting).font(.rounded(.title2, weight: .bold)).foregroundStyle(Theme.textPrimary)
-                Text(stats.answeredToday > 0 ? "Azi: " + DateFormatting.count(stats.answeredToday, "grilă rezolvată", "grile rezolvate") : "Gata de o sesiune scurtă?")
+                Text(welcome.title).font(.rounded(.title2, weight: .bold)).foregroundStyle(Theme.textPrimary)
+                Text(welcome.subtitle)
                     .font(.subheadline).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
@@ -92,14 +94,6 @@ struct HomeView: View {
             .accessibilityLabel("Serie de studiu: \(stats.streak) zile consecutive")
         }
         .padding(.top, 4)
-    }
-
-    private var greeting: String {
-        switch Calendar.current.component(.hour, from: .now) {
-        case 5..<12: "Bună dimineața"
-        case 12..<18: "Bună ziua"
-        default: "Bună seara"
-        }
     }
 
     private var plan: CandidateHomePlan.Plan {

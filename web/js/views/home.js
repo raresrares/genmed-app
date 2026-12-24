@@ -2,6 +2,7 @@
 import { h, clear, surface, meter, statTile, pill, segmented, tipCard } from "../ui.js";
 import { icon } from "../icons.js";
 import { wrongStates, isMastered, isDue, streak, count, percent, formatNumber, relative, mistakeDNA, examCountdown, dailyGoalProgress, candidateHomePlan } from "../domain.js";
+import { pickGreeting } from "../tips.js";
 import { readProfile } from "./profile.js";
 
 let homeTab = "azi"; // "azi" | "manuale" | "progres"
@@ -36,11 +37,6 @@ export function progressStats(ctx, now = Date.now()) {
   };
 }
 
-function greeting() {
-  const hr = new Date().getHours();
-  return hr >= 5 && hr < 12 ? "Bună dimineața" : hr >= 12 && hr < 18 ? "Bună ziua" : "Bună seara";
-}
-
 export function homeView(ctx) {
   const { content, data, community } = ctx;
   const s = progressStats(ctx);
@@ -50,11 +46,12 @@ export function homeView(ctx) {
   const countdown = examCountdown();
   const goal = dailyGoalProgress(s.answeredToday, profile.dailyGoal);
   const isFree = !community?.entitlement?.tier || community.entitlement.tier === "free";
+  const welcome = pickGreeting({ name: community?.user?.name, answeredToday: s.answeredToday, dailyGoal: profile.dailyGoal, streak: s.streak });
 
   const header = h("div", { class: "row", style: { alignItems: "center" } },
     h("div", { style: { flex: "1" } },
-      h("div", { class: "headline", style: { fontSize: "22px", fontWeight: "700" }, text: greeting() }),
-      h("div", { class: "footnote", style: { fontSize: "15px" }, text: s.answeredToday > 0 ? `Azi: ${count(s.answeredToday, "grilă rezolvată", "grile rezolvate")}` : "Gata de o sesiune scurtă?" })),
+      h("div", { class: "headline", style: { fontSize: "22px", fontWeight: "700" }, text: welcome.title }),
+      h("div", { class: "footnote", style: { fontSize: "15px" }, text: welcome.subtitle })),
     h("div", { role: "img", "aria-label": `Serie de studiu: ${s.streak} zile consecutive`,
       style: { textAlign: "center", padding: "8px 12px", borderRadius: "12px", background: "color-mix(in srgb, var(--terracotta) 10%, transparent)" } },
       h("div", { style: { color: "var(--terracotta)" } }, icon("flame", 22)),

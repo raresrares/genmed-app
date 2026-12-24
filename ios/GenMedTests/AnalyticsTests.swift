@@ -197,4 +197,13 @@ struct ChapterBreakdownAndFilterTests {
         let reloaded = CandidateProfileStore(defaults: defaults)
         #expect(reloaded.completed && reloaded.stage == .primaTrecere && reloaded.dailyGoal == 30 && reloaded.coveredChapters == ["c0", "c13"])
     }
+
+    @Test func homeGreetingsAdaptToTimeOfDayAndGoalProgress() {
+        for hr in [6, 10, 15, 20, 2] {
+            let g = HomeGreetings.pick(hour: hr, name: "Rares", answeredToday: 0, dailyGoal: 50, streak: 0)
+            #expect(!g.title.isEmpty && !g.subtitle.isEmpty && !g.title.contains("{n}"))
+        }
+        let reached = HomeGreetings.pick(hour: 19, name: "Rares", answeredToday: 50, dailyGoal: 50, streak: 4)
+        #expect(reached.subtitle.contains("50"))
+    }
 }

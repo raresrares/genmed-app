@@ -92,7 +92,7 @@ enum StudyTips {
     }
 }
 
-/// Reusable video-game style loading screen with Rezidențiat tips across Medicină, Învățare & Strategie.
+/// Reusable video-game style loading screen with a pure random Rezidențiat tip (no category exposed).
 struct LoadingTipView: View {
     var message: String = "Se încarcă…"
     @State private var tip: StudyTip = StudyTips.random()
@@ -105,18 +105,10 @@ struct LoadingTipView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Pill(text: tip.category.label, systemImage: tip.category.systemImage, tint: tip.category.tint)
-                    Spacer()
-                    Button("Alt sfat") {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            tip = StudyTips.random(excluding: tip.id)
-                        }
-                    }
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Sfat pentru Rezidențiat", systemImage: "sparkles")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.accent)
-                }
                 Text(tip.text)
                     .font(.callout)
                     .foregroundStyle(Theme.textPrimary)
@@ -130,50 +122,127 @@ struct LoadingTipView: View {
     }
 }
 
-/// Compact interactive Rezidențiat tip card with category filter pills (used on Home).
+/// Calm, pure random Rezidențiat tip card (no category badges or manual selection).
 struct StudyTipCard: View {
-    @State private var filter: TipCategory? = nil
     @State private var tip: StudyTip = StudyTips.random()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Pill(text: tip.category.label, systemImage: tip.category.systemImage, tint: tip.category.tint)
-                Spacer()
-                Button("Alt sfat") {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        tip = StudyTips.random(category: filter, excluding: tip.id)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Sfat pentru Rezidențiat", systemImage: "sparkles")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
-            }
             Text(tip.text)
                 .font(.subheadline)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 6) {
-                catChip(nil, "Toate")
-                ForEach(TipCategory.allCases) { cat in
-                    catChip(cat, cat.label)
-                }
-            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .surface()
         .accessibilityIdentifier("home.tipCard")
     }
+}
 
-    private func catChip(_ cat: TipCategory?, _ label: String) -> some View {
-        let active = filter == cat
-        return Button(label) {
-            filter = cat
-            tip = StudyTips.random(category: cat, excluding: tip.id)
+/// Warm, varied Claude-style Romanian greetings adapting to time of day, name, streak & today's progress.
+enum HomeGreetings {
+    struct Greeting: Equatable, Sendable {
+        let title: String
+        let subtitle: String
+    }
+
+    private static let earlyMorning: [(String, String)] = [
+        ("Bună dimineața{n}.", "Liniștea de la ora asta e aur curat pentru memorie."),
+        ("Start matinal{n}.", "20 de minute acum valorează cât o oră seara."),
+        ("Cafeaua e gata{n}?", "Hai să încălzim neuronii cu un set scurt."),
+        ("Dimineață limpede{n}.", "Cu ce capitol deschidem ziua?"),
+        ("Bună dimineața{n}.", "Înainte să înceapă agitația — un pas mic și sigur."),
+        ("Ești matinal azi{n}.", "Ce vrei să fixezi cât mintea e proaspătă?"),
+    ]
+
+    private static let morning: [(String, String)] = [
+        ("Bună dimineața{n}.", "Ești exact în fereastra oficială de examen — ritm perfect."),
+        ("Bine ai revenit{n}.", "Care e primul capitol de pe listă azi?"),
+        ("Bună dimineața{n}.", "Hai să transformăm dimineața asta în puncte sigure."),
+        ("Spor la treabă{n}.", "Nu trebuie să faci totul azi — doar blocul de acum."),
+        ("Dimineață bună{n}.", "Fereastra de maximă concentrare e deschisă. De unde reluăm?"),
+        ("Salut{n}.", "Pas cu pas spre specialitatea dorită. Începem?"),
+        ("Bună dimineața{n}.", "Un capitol clar, câteva grile atente — atât trebuie acum."),
+    ]
+
+    private static let afternoon: [(String, String)] = [
+        ("Bună ziua{n}.", "O sesiune scurtă rupe perfect oboseala de prânz."),
+        ("Salut{n}.", "Fără presiune. Doar următorul capitol, curat și atent."),
+        ("Bine ai revenit{n}.", "Ce recapitulăm în după-amiaza asta?"),
+        ("Bună ziua{n}.", "Hai să prindem încă un bloc bun de concentrare."),
+        ("Jumătatea zilei{n}.", "Câteva grile acum țin ritmul viu până seara."),
+        ("Salut{n}.", "Un pic de progres azi bate orice plan perfect amânat."),
+        ("Bună ziua{n}.", "Gata pentru 15–20 de minute de concentrare reală?"),
+        ("Hai că merge{n}.", "Alege un capitol și vedem imediat unde mai sunt goluri."),
+    ]
+
+    private static let evening: [(String, String)] = [
+        ("Bună seara{n}.", "Seara e ideală pentru repetat grilele greșite."),
+        ("Bună seara{n}.", "Ultimele grile ale zilei se fixează cel mai bine în somn."),
+        ("Un final liniștit de zi{n}.", "Câteva praguri sau flashcarduri înainte de pauză?"),
+        ("Salut{n}.", "Ce mai punem la punct înainte să închidem manualul?"),
+        ("Bună seara{n}.", "Chiar și 10 minute de Active Recall acum fac diferența."),
+        ("Seară liniștită{n}.", "Încă o sesiune scurtă, fără grabă?"),
+        ("Bine ai revenit{n}.", "Hai să încheiem ziua cu un set curat de grile."),
+        ("Bună seara{n}.", "Fiecare seară constantă se adună în noiembrie."),
+    ]
+
+    private static let lateNight: [(String, String)] = [
+        ("Încă treaz{n}?", "Facem un set scurt, apoi odihnă — somnul fixează materia."),
+        ("Tura de noapte{n}.", "Creierul iubește sesiunile scurte și clare la ora asta."),
+        ("Liniște totală{n}.", "Câteva grile sau flashcarduri, apoi somn bun."),
+        ("Bună seara târziu{n}.", "Încă 10 minute de recapitulare ușoară?"),
+        ("Nu uita de somn{n}.", "O sesiune rapidă acum și consolidarea se face la noapte."),
+    ]
+
+    private static let goalReached: [String] = [
+        "Ținta de azi ({a}/{t}) e bifată. Orice faci acum e bonus curat.",
+        "Ai atins obiectivul zilei ({a} grile) — poți trece lejer prin câteva flashcarduri.",
+        "Zi bifată ({a}/{t} grile). Consistența asta face toată diferența.",
+        "Obiectiv complet ({a} grile azi). Excelent ritm!",
+    ]
+
+    private static let inProgress: [String] = [
+        "Ești deja pe val — {a} rezolvate azi.",
+        "Ritmul e bun: {a} azi. Continuăm?",
+        "{a} azi. Încă un pas mic spre obiectiv?",
+        "Până acum: {a} azi. Ce reluăm acum?",
+    ]
+
+    private static let streakLines: [String] = [
+        "{s} zile la rând. Disciplina bate motivația.",
+        "Ești la ziua {s} consecutivă — hai să ținem seria aprinsă.",
+        "Serie de {s} zile. Cu ce continuăm azi?",
+    ]
+
+    static func pick(hour: Int = Calendar.current.component(.hour, from: .now),
+                     name: String? = nil, answeredToday: Int = 0, dailyGoal: Int = 50, streak: Int = 0) -> Greeting {
+        let pool: [(String, String)] = switch hour {
+        case 5..<9: earlyMorning
+        case 9..<12: morning
+        case 12..<18: afternoon
+        case 18..<23: evening
+        default: lateNight
         }
-        .font(.caption2.weight(active ? .semibold : .regular))
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(active ? Theme.accent.opacity(0.14) : Theme.surfaceMuted, in: Capsule())
-        .foregroundStyle(active ? Theme.accent : Theme.textSecondary)
-        .buttonStyle(.plain)
+        let chosen = pool.randomElement() ?? ("Bună ziua{n}.", "De unde reluăm azi?")
+        let first = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: { $0 == " " || $0 == "." || $0 == "_" || $0 == "-" }).first.map(String.init) ?? ""
+        let suffix = (!first.isEmpty && first.count <= 20 && Bool.random()) ? ", \(first)" : ""
+        let title = chosen.0.replacingOccurrences(of: "{n}", with: suffix)
+        var subtitle = chosen.1
+
+        let ansLabel = answeredToday == 1 ? "1 grilă" : "\(answeredToday) grile"
+        if answeredToday >= dailyGoal && dailyGoal > 0, let tpl = goalReached.randomElement() {
+            subtitle = tpl.replacingOccurrences(of: "{a}", with: "\(answeredToday)")
+                .replacingOccurrences(of: "{t}", with: "\(dailyGoal)")
+        } else if answeredToday > 0, Int.random(in: 0..<4) < 3, let tpl = inProgress.randomElement() {
+            subtitle = tpl.replacingOccurrences(of: "{a}", with: ansLabel)
+        } else if streak >= 3, Bool.random(), let tpl = streakLines.randomElement() {
+            subtitle = tpl.replacingOccurrences(of: "{s}", with: "\(streak)")
+        }
+        return Greeting(title: title, subtitle: subtitle)
     }
 }
