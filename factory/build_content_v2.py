@@ -502,6 +502,65 @@ def main():
             })
             ms_v2_added += 1
 
+    # 2c. Cluster-scaled extra questions from factory/scaled_extra.jsonl (generated on fep.grid.pub.ro)
+    scaled_added = 0
+    scaled_path = FACTORY / "scaled_extra.jsonl"
+    if scaled_path.exists():
+        with open(scaled_path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    item = json.loads(line)
+                except Exception:
+                    continue
+                cid = item.get("chapter")
+                if cid not in chapters:
+                    continue
+                stem = clean_diacritics(item.get("stem", ""))
+                opts = [clean_diacritics(o) for o in (item.get("options") or [])]
+                rats = [scrub_text_to_safe(r, shingles, fallback="") for r in (item.get("optionRationales") or [])]
+                corr = sorted({L for L in (item.get("correct") or []) if L in L5})
+                if not stem or len(opts) != 5 or len(rats) != 5 or not 1 <= len(corr) <= 4 or len({fold(o) for o in opts}) < 5:
+                    continue
+                if fold(stem) in seen_stems:
+                    continue
+                expl = scrub_text_to_safe(item.get("explanation", ""), shingles, fallback="")
+                hint = scrub_text_to_safe(item.get("hint", ""), shingles, fallback="")
+                if any(has_verbatim_overlap(t, shingles) for t in [stem, expl, hint, *opts, *rats]):
+                    dropped_verbatim += 1
+                    continue
+                seen_stems.add(fold(stem))
+                pg = int(item.get("page") or 1)
+                heading = short_heading(item.get("heading", ""), shingles, fallback=chapters[cid]["title"])
+                bshort = BOOKS[chapters[cid]["book"]]["short"]
+                if not expl:
+                    expl = f"Reține variantele corecte ({', '.join(corr)}) din {bshort}, p. {pg}."
+                rats = [
+                    r or (f"Corect — conform bibliografiei ({bshort}, p. {pg})." if L5[i] in corr else f"Greșit — neconform cu {bshort}, p. {pg}.")
+                    for i, r in enumerate(rats)
+                ]
+                pattern = "negation" if detect_negation(stem) else ("numeric" if detect_numeric(stem + " " + " ".join(opts)) else "recall")
+                qs_by_ch[cid].append({
+                    "id": item.get("id") or f"scale-{cid}-{scaled_added + 1}",
+                    "kind": item.get("kind", "single"),
+                    "pattern": pattern,
+                    "stem": stem,
+                    "options": opts,
+                    "correct": corr,
+                    "chapter": cid,
+                    "page": pg,
+                    "printedPages": item.get("printedPages") or [pg],
+                    "heading": heading,
+                    "hint": hint or f"Verifică atent criteriile din {bshort}, p. {pg}.",
+                    "explanation": expl,
+                    "optionRationales": rats,
+                    "conceptIds": [f"{cid}-{slugify(heading)}"],
+                    "verifiedBy": item.get("verifiedBy", "ai_scaled"),
+                })
+                scaled_added += 1
+
     # 3. Extract Cutoff / Table Speed Drills from mm_chunks.jsonl
     stem2cid = {}
     for cid, ch in chapters.items():
@@ -756,7 +815,8 @@ def main():
         shutil.copy2(f, OUT_IOS / f.name)
 
     print(
-        f"BUILT Content v2 (version {version}): {total_q} questions ({total_cs} CS, {total_cm} CM; {ms_v2_added} multi-hop added; "
+        f"BUILT Content v2 (version {version}): {total_q} questions ({total_cs} CS, {total_cm} CM; "
+        f"{ms_v2_added} multi-hop + {scaled_added} scaled added; "
         f"{dropped_verbatim} dropped by verbatim guard), {len(cutoff_drills)} table/cutoff drills, "
         f"{len(chapters_index)} chapters, {total_bytes / 1e6:.2f} MB total -> {OUT_V2}"
     )

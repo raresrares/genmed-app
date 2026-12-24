@@ -36,7 +36,7 @@ jobs:
 
   ios:
     name: iOS Unit Tests & Release Build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

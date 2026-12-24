@@ -17,7 +17,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "allkeys-lru"]
     volumes:
       - redis_data:/data
     healthcheck:
@@ -36,14 +36,16 @@ services:
       REDIS_URL: redis://redis:6379/0
       WEB_DIR: /srv/web
       CONTENT_DIR: /srv/content-v2
+      PAGE_MAP_PATH: /srv/book_page_map.json
       TRUST_PROXY: "true"
-      COOKIE_SECURE: "true"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
       ENV: production
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - ../web:/srv/web:ro
       - ../content-v2:/srv/content-v2:ro
+      - ../factory/book_page_map.json:/srv/book_page_map.json:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,6 +60,8 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    environment:
+      GENMED_SITE_ADDRESS: "${GENMED_SITE_ADDRESS:-:80}"
     ports:
       - "80:80"
       - "443:443"
