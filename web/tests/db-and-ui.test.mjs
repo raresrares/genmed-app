@@ -10,17 +10,18 @@ const { h, clear, pill, meter, surface, emptyState, segmented, toggleCell, stepp
 test("uuid produces uppercase UUIDs matching iOS backup format, including HTTP fallback without randomUUID", () => {
   const re = /^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/;
   assert.match(uuid(), re);
-  const orig = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  const realCrypto = globalThis.crypto;
+  const origDesc = Object.getOwnPropertyDescriptor(globalThis, "crypto");
   Object.defineProperty(globalThis, "crypto", {
     configurable: true,
-    value: { getRandomValues: (arr) => orig.value.getRandomValues(arr) },
+    value: { getRandomValues: (arr) => realCrypto.getRandomValues(arr) },
   });
   try {
     const id = uuid();
     assert.match(id, re);
     assert.notEqual(id, uuid());
   } finally {
-    Object.defineProperty(globalThis, "crypto", orig);
+    Object.defineProperty(globalThis, "crypto", origDesc);
   }
 });
 
